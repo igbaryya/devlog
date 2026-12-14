@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FastifyInstance } from 'fastify';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { buildTestApp, LOCAL_WRITE } from '../test/helpers';
+import { localDate } from '../utils/dates';
+
+const DAY = {
+  overview: 'I got the first version working.',
+  whatHappened: 'The journal and the task board are both usable.',
+  challenges: 'It went smoothly.',
+  decisions: 'Plain files are enough.',
+  nextSteps: 'Use it for a week.',
+};
+
+describe('MCP endpoint', () => {
+  let app: FastifyInstance;
+  let client: Client;
+  let address: string;
+
+  const call = async (name: string, args: Record<string, unknown> = {}) => (await client.callTool({ name, arguments: args })) as any;
+  const get = async (url: string) => (await app.inject({ method: 'GET', url: `/api${url}` })).json();
+
+  beforeAll(async () => {
+    app = await buildTestApp();
+    address = await app.listen({ port: 0, host: '127.0.0.1' });
+    await app.inject({ method: 'POST', url: '/api/projects', payload: { name: 'DevLog', slug: 'devlog', paths: ['/code/devlog'] }, headers: LOCAL_WRITE });
+
+    client = new Client({ name: 'devlog-test', version: '1.0.0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${address}/mcp`)));
+  });
+
+  afterAll(async () => {
+    await client.close();
+    await app.close();
+  });
+
+  it('tells agents the routine, short enough not to be cut off', () => {
+    const instructions = client.getInstructions()!;
+    expect(instructions).toContain('write_journal');
+    expect(instructions.length).toBeLessThan(2000);
+  });
+
+  it('matches the folder an agent works in to its project', async () => {
+    expect((await call('list_projects', { cwd: '/code/devlog/backend' })).structuredContent.match).toBe('devlog');
+    expect((await call('list_projects', { cwd: '/code/devlog-other' })).structuredContent.match).toBeNull();
+  });
+
+  it('creates the day, then updates the same entry', async () => {
+    expect((await call('get_context', { project: 'devlog' })).structuredContent).toMatchObject({ today: localDate(), journal: null, openTasks: [] });
+    const created = await call('write_journal', { project: 'devlog', ...DAY });
+    expect(created.structuredContent.created).toBe(true);
+
+    const again = await call('write_journal', { project: 'devlog', ...DAY });
+    expect(again.isError).toBe(true);
+    expect(again.content[0].text).toContain('already has an entry');
+
+    const { revision } = created.structuredContent.entry;
+    const updated = await call('write_journal', { project: 'devlog', nextSteps: 'Show it to a friend.', revision });
+    expect(updated.structuredContent.created).toBe(false);
+
+    const entries = await get('/projects/devlog/journal');
+    expect(entries).toMatchObject([{ date: localDate(), updatedBy: 'devlog-test' }]);
+  });
+
+  it('refuses code in the journal', async () => {
+    const res = await call('write_journal', { project: 'devlog', ...DAY, overview: 'Ran:\n```\nnpm test\n```' });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain('no code blocks');
+  });
+
+  it('shares tasks with the portal, and records who changed them', async () => {
+    const created = await call('create_task', { project: 'devlog', title: 'Add keyboard shortcuts', subtasks: ['List them'] });
+    const { id } = created.structuredContent.task;
+    expect(id).toBe('DEV-001');
+
+    await call('update_task', { project: 'devlog', id, status: 'in-progress' });
+    await call('update_subtask', { project: 'devlog', taskId: id, id: `${id}_s1`, done: true });
+    const viaRest = await get(`/projects/devlog/tasks/${id}`);
+    expect(viaRest).toMatchObject({ status: 'in-progress', subtasks: [{ done: true }] });
+    expect(viaRest.history.map((e: any) => e.actor)).toEqual(['devlog-test', 'devlog-test', 'devlog-test']);
+  });
+
+  it('answers a missing project or task with a clear error', async () => {
+    expect((await call('get_context', { project: 'nope' })).content[0].text).toBe('Project "nope" not found');
+    expect((await call('get_task', { project: 'devlog', id: 'DEV-999' })).content[0].text).toBe('Task DEV-999 not found');
+  });
+
+  it('tells open pages when a project changed', async () => {
+    const controller = new AbortController();
+    const res = await fetch(`${address}/api/events`, { signal: controller.signal });
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+
+    await call('create_task', { project: 'devlog', title: 'Something new' });
+    let received = '';
+    while (!received.includes('event: project')) received += (await reader.read()).value;
+    expect(received).toContain('data: {"slug":"devlog"}');
+    controller.abort();
+  });
+});

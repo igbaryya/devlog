@@ -1,0 +1,21 @@
+node_modules
+dist
+dist-ssr
+.env
+*.local
+.DS_Store
+
+# Your journals and tasks: private by default. Remove these two lines to version them with the app.
+/projects
+/trash
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.sw?

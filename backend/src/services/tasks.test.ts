@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTaskSchema } from '../schemas/tasks';
+import type { Store } from '../storage/store';
+import { storeWithProject } from '../test/helpers';
+import { agentActor, uiActor } from '../utils/actor';
+import { createSubtask, createTask, deleteSubtask, deleteTask, getTask, listTasks, updateSubtask, updateTask } from './tasks';
+
+const agent = agentActor('claude-code');
+
+describe('tasks', () => {
+  let store: Store;
+
+  const create = (title: string, fields = {}) => createTask(store, 'devlog', createTaskSchema.parse({ title, ...fields }), uiActor);
+  const ids = async () => (await listTasks(store, 'devlog')).map((t) => t.id);
+
+  beforeEach(async () => {
+    store = await storeWithProject();
+  });
+
+  it('numbers tasks in order, also when they are created at the same time', async () => {
+    await Promise.all(Array.from({ length: 20 }, (_, i) => create(`Task ${i}`)));
+    expect(await ids()).toEqual(Array.from({ length: 20 }, (_, i) => `DEV-${String(i + 1).padStart(3, '0')}`));
+  });
+
+  it('never reuses the ID of a deleted task or subtask', async () => {
+    await create('First');
+    const second = await create('Second', { subtasks: ['a', 'b'] });
+    expect(second.subtasks.map((s) => s.id)).toEqual(['DEV-002_s1', 'DEV-002_s2']);
+
+    await deleteSubtask(store, 'devlog', 'DEV-002', 'DEV-002_s2', uiActor);
+    const withThird = await createSubtask(store, 'devlog', 'DEV-002', 'c', uiActor);
+    expect(withThird.subtasks.map((s) => s.id)).toEqual(['DEV-002_s1', 'DEV-002_s3']);
+
+    await deleteTask(store, 'devlog', 'DEV-002', uiActor);
+    expect((await create('Third')).id).toBe('DEV-003');
+  });
+
+  it('does not lose an update when two change the same task at once', async () => {
+    await create('Shared');
+    await Promise.all([
+      updateTask(store, 'devlog', 'DEV-001', { status: 'in-progress' }, agent),
+      updateTask(store, 'devlog', 'DEV-001', { priority: 'urgent' }, uiActor),
+      createSubtask(store, 'devlog', 'DEV-001', 'step', agent),
+    ]);
+    expect(await getTask(store, 'devlog', 'DEV-001')).toMatchObject({ status: 'in-progress', priority: 'urgent', subtasks: [{ title: 'step' }] });
+  });
+
+  it('refuses a second task with the same title', async () => {
+    await create('Fix the search');
+    await expect(create('fix the  Search!')).rejects.toThrow('DEV-001 (Todo) has the same title');
+    expect((await create('Fix the search', { allowDuplicate: true })).id).toBe('DEV-002');
+  });
+
+  it('makes an agent say what confirmed that a task is done', async () => {
+    await create('Ship it');
+    await expect(updateTask(store, 'devlog', 'DEV-001', { status: 'done' }, agent)).rejects.toThrow('what confirmed');
+    const done = await updateTask(store, 'devlog', 'DEV-001', { status: 'done', note: 'All tests pass' }, agent);
+    expect(done.completed).not.toBeNull();
+    expect((await getTask(store, 'devlog', 'DEV-001')).history[0]).toMatchObject({ actor: 'claude-code', text: 'Moved from Todo to Done: All tests pass' });
+  });
+
+  it('clears the completion time when a task is reopened', async () => {
+    await create('Ship it', { status: 'done' });
+    expect((await updateTask(store, 'devlog', 'DEV-001', { status: 'todo' }, uiActor)).completed).toBeNull();
+  });
+
+  it('does not overwrite a description that changed since it was read', async () => {
+    const { revision } = await create('Write docs', { description: 'v1' });
+    await updateTask(store, 'devlog', 'DEV-001', { description: 'mine', revision }, uiActor);
+    await expect(updateTask(store, 'devlog', 'DEV-001', { description: 'theirs', revision }, agent)).rejects.toThrow('changed since');
+    await expect(updateTask(store, 'devlog', 'DEV-001', { description: 'theirs' }, agent)).rejects.toThrow('get_task first');
+    expect((await getTask(store, 'devlog', 'DEV-001')).description).toBe('mine');
+  });
+
+  it('moves a task next to another one, without a history line for reordering alone', async () => {
+    await create('a');
+    await create('b');
+    await create('c');
+    await updateTask(store, 'devlog', 'DEV-003', { beforeId: 'DEV-001' }, uiActor);
+    expect(await ids()).toEqual(['DEV-003', 'DEV-001', 'DEV-002']);
+    await updateTask(store, 'devlog', 'DEV-003', { beforeId: null }, uiActor);
+    expect(await ids()).toEqual(['DEV-001', 'DEV-002', 'DEV-003']);
+    expect((await getTask(store, 'devlog', 'DEV-003')).history).toHaveLength(1);
+  });
+
+  it('records completing and renaming a subtask', async () => {
+    await create('Parent', { subtasks: ['step'] });
+    await updateSubtask(store, 'devlog', 'DEV-001', 'DEV-001_s1', { done: true }, uiActor);
+    const { history, subtasks } = await getTask(store, 'devlog', 'DEV-001');
+    expect(subtasks[0].done).toBe(true);
+    expect(history[0]).toMatchObject({ actor: 'you', text: 'Completed subtask “step”' });
+  });
+});

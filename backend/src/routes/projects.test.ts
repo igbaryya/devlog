@@ -1,0 +1,74 @@
+import fs from 'fs';
+import path from 'path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FastifyInstance } from 'fastify';
+import { buildTestApp, LOCAL_WRITE, tempDataDir } from '../test/helpers';
+
+describe('projects', () => {
+  let app: FastifyInstance;
+  let dataDir: string;
+
+  const send = (method: 'POST' | 'PATCH' | 'DELETE' | 'PUT', url: string, payload?: object) => app.inject({ method, url: `/api${url}`, payload, headers: LOCAL_WRITE });
+  const get = async (url: string) => (await app.inject({ method: 'GET', url: `/api${url}` })).json();
+
+  beforeEach(async () => {
+    dataDir = tempDataDir();
+    app = await buildTestApp(dataDir);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('keeps each project in its own folder and reads it back after a restart', async () => {
+    expect((await send('POST', '/projects', { name: 'DevLog', slug: 'devlog', description: 'A journal.', paths: ['/code/devlog'] })).statusCode).toBe(201);
+    await app.close();
+    app = await buildTestApp(dataDir);
+    expect(await get('/projects')).toMatchObject([{ slug: 'devlog', name: 'DevLog', description: 'A journal.', paths: ['/code/devlog'], taskPrefix: 'DEV' }]);
+    expect(fs.readFileSync(path.join(dataDir, 'projects/devlog/project.md'), 'utf8')).toContain('# DevLog\n\nA journal.');
+  });
+
+  it('renames without changing the slug', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    const renamed = (await send('PATCH', '/projects/devlog', { name: 'My Log', slug: 'other' })).json();
+    expect(renamed).toMatchObject({ name: 'My Log', slug: 'devlog' });
+  });
+
+  it('refuses a slug that is taken, or that would leave the projects folder', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    expect((await send('POST', '/projects', { name: 'Again', slug: 'devlog' })).statusCode).toBe(409);
+    expect((await send('POST', '/projects', { name: 'Out', slug: '../out' })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'GET', url: '/api/projects/..%2F..' })).statusCode).toBe(400);
+  });
+
+  it('moves a deleted project to the trash folder', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    const { movedTo } = (await send('DELETE', '/projects/devlog')).json();
+    expect(fs.existsSync(path.join(movedTo, 'project.md'))).toBe(true);
+    expect(await get('/projects')).toEqual([]);
+  });
+
+  it('sums up the project for the overview', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    await send('POST', '/projects/devlog/tasks', { title: 'Build the board', status: 'in-progress' });
+    await send('POST', '/projects/devlog/tasks', { title: 'Pick a name', status: 'done' });
+    await send('PUT', '/projects/devlog/journal/2026-12-14', { content: '## Overview\n\nA good start.' });
+
+    const overview = await get('/projects/devlog/overview');
+    expect(overview).toMatchObject({
+      latestEntry: { date: '2026-12-14', content: '## Overview\n\nA good start.' },
+      active: [{ id: 'DEV-001' }],
+      recentlyDone: [{ id: 'DEV-002' }],
+      counts: { 'in-progress': 1, done: 1, todo: 0 },
+    });
+    expect(overview.activity[0]).toMatchObject({ text: 'Wrote in the journal', date: '2026-12-14', actor: 'you' });
+  });
+
+  it('says which file to fix when its frontmatter is broken', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    fs.writeFileSync(path.join(dataDir, 'projects/devlog/project.md'), '---\nname: "unclosed\n---\n');
+    const res = await app.inject({ method: 'GET', url: '/api/projects/devlog' });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error).toContain('projects/devlog/project.md');
+  });
+});

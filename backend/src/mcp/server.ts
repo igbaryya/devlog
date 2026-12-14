@@ -1,0 +1,174 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z, ZodError } from 'zod';
+import { agentJournalSchema, dateSchema } from '../schemas/journal';
+import { slugSchema } from '../schemas/projects';
+import { createSubtaskSchema, createTaskSchema, listTasksSchema, subtaskIdSchema, taskIdSchema, updateSubtaskSchema, updateTaskSchema } from '../schemas/tasks';
+import { getContext } from '../services/context';
+import { getEntryForAgent, writeEntryAsAgent } from '../services/journal';
+import { listProjects, matchProject } from '../services/projects';
+import { createSubtask, createTask, deleteSubtask, deleteTask, getTask, listTasks, updateSubtask, updateTask } from '../services/tasks';
+import type { Store } from '../storage/store';
+import { agentActor } from '../utils/actor';
+import { localDate } from '../utils/dates';
+import { AppError, describeIssues } from '../utils/errors';
+import { INSTRUCTIONS } from './instructions';
+
+/**
+ * MCP tools over the same services the portal uses, so a task created here shows up there immediately and vice versa.
+ * Input schemas are the REST schemas; results carry both a JSON text block and `structuredContent`; failures come
+ * back as `isError` with the reason.
+ */
+
+export const MCP_SERVER_NAME = 'devlog';
+
+type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+
+const project = slugSchema.describe('Project slug, from list_projects');
+const taskShape = { project, id: taskIdSchema };
+const subtaskShape = { project, taskId: taskIdSchema, id: subtaskIdSchema };
+
+function ok(data: Record<string, unknown>): ToolResult {
+  return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data };
+}
+
+function fail(err: unknown): ToolResult {
+  const message =
+    err instanceof ZodError ? `Invalid input: ${describeIssues(err)}` : err instanceof AppError ? err.message : `Unexpected error: ${(err as Error).message}`;
+  return { content: [{ type: 'text', text: message }], isError: true };
+}
+
+/** Wraps a handler so every tool returns the same success/error shape. */
+const tool = <A>(handler: (args: A) => Promise<Record<string, unknown>>) => async (args: A): Promise<ToolResult> => {
+  try {
+    return ok(await handler(args));
+  } catch (err) {
+    return fail(err);
+  }
+};
+
+type InProject = { project: string };
+
+/** One server per MCP session; `agent` is the name the session's client reported in initialize. */
+export function buildMcpServer(store: Store, agent: string | null): McpServer {
+  const server = new McpServer({ name: MCP_SERVER_NAME, version: '1.0.0' }, { instructions: INSTRUCTIONS });
+  registerReadTools(server, store);
+  registerJournalTools(server, store, agent);
+  registerTaskTools(server, store, agent);
+  registerSubtaskTools(server, store, agent);
+  return server;
+}
+
+function registerReadTools(server: McpServer, store: Store) {
+  server.registerTool(
+    'list_projects',
+    {
+      description: 'List the projects DevLog keeps. With cwd, `match` is the project developed in that folder, or null when the folder is not journaled.',
+      inputSchema: { cwd: z.string().optional().describe('Absolute path of the folder you are working in') },
+    },
+    tool(async ({ cwd }: { cwd?: string }) => {
+      const projects = await listProjects(store);
+      return { match: cwd ? matchProject(projects, cwd)?.slug ?? null : null, projects };
+    })
+  );
+
+  server.registerTool(
+    'get_context',
+    {
+      description: "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, and tasks finished in the last week.",
+      inputSchema: { project },
+    },
+    tool(async ({ project: slug }: InProject) => ({ ...(await getContext(store, slug)) }))
+  );
+}
+
+function registerJournalTools(server: McpServer, store: Store, agent: string | null) {
+  server.registerTool(
+    'get_journal',
+    {
+      description: "Read one day's journal entry. `revision` is what write_journal needs to change it; `developerWrote` lists the passages that have to stay word for word.",
+      inputSchema: { project, date: dateSchema.optional() },
+    },
+    tool(async ({ project: slug, date = localDate() }: InProject & { date?: string }) => ({ date, entry: await getEntryForAgent(store, slug, date) }))
+  );
+
+  server.registerTool(
+    'write_journal',
+    {
+      description:
+        "Write the day's journal entry. A new entry needs all five sections. To update one, send its revision and only the sections that change, each as its complete new text: rework it so it covers the whole day, keep what still holds, and don't repeat yourself. First person, plain English, readable by someone who doesn't know the code.",
+      inputSchema: { project, ...agentJournalSchema.shape },
+    },
+    tool(async ({ project: slug, ...input }: InProject & Record<string, unknown>) => ({
+      ...(await writeEntryAsAgent(store, slug, agentJournalSchema.parse(input), agentActor(agent))),
+    }))
+  );
+}
+
+function registerTaskTools(server: McpServer, store: Store, agent: string | null) {
+  server.registerTool(
+    'list_tasks',
+    { description: 'List tasks in board order, optionally by status, priority or search words. Check here before creating one.', inputSchema: { project, ...listTasksSchema.shape } },
+    tool(async ({ project: slug, ...filter }: InProject & Record<string, unknown>) => ({ tasks: await listTasks(store, slug, listTasksSchema.parse(filter)) }))
+  );
+
+  server.registerTool(
+    'get_task',
+    { description: 'One task with its description, subtasks, revision and history.', inputSchema: taskShape },
+    tool(async ({ project: slug, id }: InProject & { id: string }) => ({ task: await getTask(store, slug, id) }))
+  );
+
+  server.registerTool(
+    'create_task',
+    {
+      description: 'Create a task for real work that still has to happen. DevLog assigns the ID. Refused when a task with the same title exists, unless allowDuplicate is set.',
+      inputSchema: { project, ...createTaskSchema.shape },
+    },
+    tool(async ({ project: slug, ...input }: InProject & Record<string, unknown>) => ({
+      task: await createTask(store, slug, createTaskSchema.parse(input), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'update_task',
+    {
+      description:
+        'Change fields of a task. Status follows confirmed progress: in-progress when work started, in-review when it waits for a check, blocked when it is stuck, done only when it is confirmed finished (note says what confirmed it). Changing the title or description needs the revision you read; keep what the developer wrote there.',
+      inputSchema: { ...taskShape, ...updateTaskSchema.shape },
+    },
+    tool(async ({ project: slug, id, ...patch }: InProject & { id: string } & Record<string, unknown>) => ({
+      task: await updateTask(store, slug, id, updateTaskSchema.parse(patch), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'delete_task',
+    { description: 'Delete a task created by mistake or as a duplicate. Finished work is set to done instead. The ID is never used again.', inputSchema: taskShape },
+    tool(async ({ project: slug, id }: InProject & { id: string }) => deleteTask(store, slug, id, agentActor(agent)))
+  );
+}
+
+function registerSubtaskTools(server: McpServer, store: Store, agent: string | null) {
+  server.registerTool(
+    'create_subtask',
+    { description: 'Add a subtask to a task. Answers with the whole task.', inputSchema: { project, taskId: taskIdSchema, ...createSubtaskSchema.shape } },
+    tool(async ({ project: slug, taskId, title }: InProject & { taskId: string; title: string }) => ({
+      task: await createSubtask(store, slug, taskId, createSubtaskSchema.parse({ title }).title, agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'update_subtask',
+    { description: 'Rename a subtask, or set done once it is confirmed finished.', inputSchema: { ...subtaskShape, ...updateSubtaskSchema.shape } },
+    tool(async ({ project: slug, taskId, id, ...patch }: InProject & { taskId: string; id: string } & Record<string, unknown>) => ({
+      task: await updateSubtask(store, slug, taskId, id, updateSubtaskSchema.parse(patch), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'delete_subtask',
+    { description: 'Delete a subtask. Its ID is never used again.', inputSchema: subtaskShape },
+    tool(async ({ project: slug, taskId, id }: InProject & { taskId: string; id: string }) => ({
+      task: await deleteSubtask(store, slug, taskId, id, agentActor(agent)),
+    }))
+  );
+}

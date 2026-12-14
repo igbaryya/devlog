@@ -1,0 +1,11 @@
+/** Where each thing lives, relative to the data folder. */
+
+export const PROJECTS_DIR = 'projects';
+export const TRASH_DIR = 'trash';
+
+export const projectDir = (slug: string) => `${PROJECTS_DIR}/${slug}`;
+export const projectFile = (slug: string) => `${projectDir(slug)}/project.md`;
+export const journalDir = (slug: string) => `${projectDir(slug)}/journal`;
+export const journalFile = (slug: string, date: string) => `${journalDir(slug)}/${date}.md`;
+export const tasksFile = (slug: string) => `${projectDir(slug)}/tasks/tasks.md`;
+export const historyFile = (slug: string) => `${projectDir(slug)}/tasks/history.md`;
