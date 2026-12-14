@@ -77,7 +77,7 @@ export type McpSession = {
 };
 
 export type Settings = {
-  mcp: { name: string; url: string; activeWindowMinutes: number; connected: number; sessions: McpSession[] };
+  mcp: { name: string; url: string; claudeHooks: object; activeWindowMinutes: number; connected: number; sessions: McpSession[] };
   dataDir: string;
 };
 

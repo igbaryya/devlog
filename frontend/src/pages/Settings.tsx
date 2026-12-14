@@ -77,11 +77,15 @@ function Agents({ mcp, hasPaths }: { mcp: SettingsData['mcp']; hasPaths: boolean
     <div className="space-y-5 text-sm">
       <div>
         <p className="mb-2">To connect Claude Code, run this once in a terminal:</p>
-        <div className="flex items-start gap-2 rounded-xl bg-muted py-2 pr-2 pl-4">
-          <code className="min-w-0 flex-1 py-1.5 font-mono text-xs leading-relaxed break-all">{command}</code>
-          <CopyButton text={command} label="Copy command" />
-        </div>
+        <Snippet text={command} label="Copy command" />
         <p className="mt-2 text-muted-foreground">Any other MCP client can connect to <span className="font-mono text-xs">{mcp.url}</span>.</p>
+      </div>
+      <div>
+        <p className="mb-2 leading-relaxed">
+          Agents sometimes finish without writing anything down. To have Claude Code reminded when that happens, merge these hooks into{' '}
+          <span className="font-mono text-xs">~/.claude/settings.json</span>:
+        </p>
+        <Snippet text={JSON.stringify(mcp.claudeHooks, null, 2)} label="Copy hooks" />
       </div>
       {!hasPaths && <p className="text-warning">Add this project’s code folders above. Without them, agents can’t tell that their work belongs here.</p>}
       {mcp.sessions.length === 0 ? (
@@ -97,6 +101,15 @@ function Agents({ mcp, hasPaths }: { mcp: SettingsData['mcp']; hasPaths: boolean
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+function Snippet({ text, label }: { text: string; label: string }) {
+  return (
+    <div className="flex items-start gap-2 rounded-xl bg-muted py-2 pr-2 pl-4">
+      <pre className="max-h-40 min-w-0 flex-1 overflow-y-auto py-1.5 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">{text}</pre>
+      <CopyButton text={text} label={label} />
     </div>
   );
 }
