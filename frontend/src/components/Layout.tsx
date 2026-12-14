@@ -22,7 +22,7 @@ const NAV = [
 export function Layout() {
   const { slug } = useParams();
   const versions = useProjectEvents(slug);
-  const { data: projects, error, refetch } = useApi(api.projects.list, `projects:${versions.all}`);
+  const { data: projects, error, loading, refetch } = useApi(api.projects.list, `projects:${versions.all}`);
   const project = projects?.find((p) => p.slug === slug);
 
   useEffect(() => {
@@ -30,7 +30,8 @@ export function Layout() {
   }, [project]);
 
   if (!projects) return error ? <div className="mx-auto max-w-lg p-8"><LoadError message={error} /></div> : null;
-  if (!project) return <Navigate to="/" replace />;
+  // A project that was just created isn't in the list until it has been read again.
+  if (!project) return loading ? null : <Navigate to="/" replace />;
 
   return (
     <div className="flex h-dvh flex-col md:flex-row">
