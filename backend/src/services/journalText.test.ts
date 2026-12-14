@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { excerpt, mergeEdits, passages, replaceSections } from './journalText';
+import { excerpt, mergeEdits, passages, placedPassages, replaceSections } from './journalText';
 
 const ENTRY = '## Overview\n\nA calm day.\n\n## What Happened\n\n- Built the board\n- Fixed the search\n\n## Next Steps\n\nPolish.';
 
@@ -7,6 +7,17 @@ describe('passages', () => {
   it('splits paragraphs and list items, and keeps a code block or a nested list in one piece', () => {
     const content = '## A\nFirst\nstill first\n\n- one\n  - nested\n- two\n\n```\ncode\n\n# not a heading\n```';
     expect(passages(content)).toEqual(['First\nstill first', '- one\n  - nested', '- two', '```\ncode\n\n# not a heading\n```']);
+  });
+});
+
+describe('placedPassages', () => {
+  it('says which section each passage is in, and keeps smaller headings as passages', () => {
+    expect(placedPassages('Before.\n\n## Overview\n\nA calm day.\n\n### PayPal\n\n- Built it')).toEqual([
+      { section: null, text: 'Before.' },
+      { section: 'Overview', text: 'A calm day.' },
+      { section: 'Overview', text: '### PayPal' },
+      { section: 'Overview', text: '- Built it' },
+    ]);
   });
 });
 

@@ -1,12 +1,15 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z, ZodError } from 'zod';
 import { agentJournalSchema, dateSchema } from '../schemas/journal';
-import { slugSchema } from '../schemas/projects';
+import { agentNamesSchema, slugSchema } from '../schemas/projects';
+import { searchSchema } from '../schemas/search';
 import { createSubtaskSchema, createTaskSchema, listTasksSchema, subtaskIdSchema, taskIdSchema, updateSubtaskSchema, updateTaskSchema } from '../schemas/tasks';
 import { getContext } from '../services/context';
 import { getEntryForAgent, writeEntryAsAgent } from '../services/journal';
 import { listProjects, matchProject } from '../services/projects';
+import { search, type SearchResult, type SearchResults } from '../services/search';
 import { createSubtask, createTask, deleteSubtask, deleteTask, getTask, listTasks, updateSubtask, updateTask } from '../services/tasks';
+import { learnWords } from '../services/words';
 import type { Store } from '../storage/store';
 import { agentActor } from '../utils/actor';
 import { localDate } from '../utils/dates';
@@ -79,7 +82,25 @@ function registerReadTools(server: McpServer, store: Store) {
     },
     tool(async ({ project: slug }: InProject) => ({ ...(await getContext(store, slug)) }))
   );
+
+  server.registerTool(
+    'search',
+    {
+      description:
+        "Search the project's journal and tasks: when something was done, decided or went wrong, and whether a task already covers it. Finds other word forms, typos and other names for the same thing. Best matches first, with the passages that matched; read the whole day with get_journal or the task with get_task. `missing` lists the words a result doesn't have.",
+      inputSchema: { project, ...searchSchema.shape },
+    },
+    tool(async ({ project: slug, ...input }: InProject & Record<string, unknown>) => toReadable(await search(store, slug, searchSchema.parse(input))))
+  );
 }
+
+/** Agents read passages as text; the pieces are for marking them on screen. */
+const toReadable = ({ results, ...about }: SearchResults) => ({ ...about, results: results.map(withPlainPassages) });
+
+const withPlainPassages = ({ passages, ...result }: SearchResult) => ({
+  ...result,
+  passages: passages.map(({ section, pieces }) => ({ section, text: pieces.map((piece) => piece.text).join('') })),
+});
 
 function registerJournalTools(server: McpServer, store: Store, agent: string | null) {
   server.registerTool(
@@ -95,19 +116,21 @@ function registerJournalTools(server: McpServer, store: Store, agent: string | n
     'write_journal',
     {
       description:
-        "Write the day's journal entry. A new entry needs all five sections. To update one, send its revision and only the sections that change, each as its complete new text: rework it so it covers the whole day, keep what still holds, and don't repeat yourself. First person, plain English, readable by someone who doesn't know the code.",
-      inputSchema: { project, ...agentJournalSchema.shape },
+        "Write the day's journal entry. A new entry needs all five sections. To update one, send its revision and only the sections that change, each as its complete new text: rework it so it covers the whole day, keep what still holds, and don't repeat yourself. First person, plain English, readable by someone who doesn't know the code. Where plain words stand in for a name the developer uses, list the pair in names.",
+      inputSchema: { project, ...agentJournalSchema.shape, names: agentNamesSchema },
     },
-    tool(async ({ project: slug, ...input }: InProject & Record<string, unknown>) => ({
-      ...(await writeEntryAsAgent(store, slug, agentJournalSchema.parse(input), agentActor(agent))),
-    }))
+    tool(async ({ project: slug, names, ...input }: InProject & Record<string, unknown>) => {
+      const pairs = agentNamesSchema.parse(names);
+      const written = await writeEntryAsAgent(store, slug, agentJournalSchema.parse(input), agentActor(agent));
+      return { ...written, ...(await learnWords(store, slug, pairs, written.entry.content)) };
+    })
   );
 }
 
 function registerTaskTools(server: McpServer, store: Store, agent: string | null) {
   server.registerTool(
     'list_tasks',
-    { description: 'List tasks in board order, optionally by status, priority or search words. Check here before creating one.', inputSchema: { project, ...listTasksSchema.shape } },
+    { description: 'List tasks in board order, optionally by status, priority or exact words. To find one by what it is about, use search.', inputSchema: { project, ...listTasksSchema.shape } },
     tool(async ({ project: slug, ...filter }: InProject & Record<string, unknown>) => ({ tasks: await listTasks(store, slug, listTasksSchema.parse(filter)) }))
   );
 
@@ -120,7 +143,7 @@ function registerTaskTools(server: McpServer, store: Store, agent: string | null
   server.registerTool(
     'create_task',
     {
-      description: 'Create a task for real work that still has to happen. DevLog assigns the ID. Refused when a task with the same title exists, unless allowDuplicate is set.',
+      description: 'Create a task for real work that still has to happen. DevLog assigns the ID. Use search first, in case a task already covers it. Refused when a task with the same title exists, unless allowDuplicate is set.',
       inputSchema: { project, ...createTaskSchema.shape },
     },
     tool(async ({ project: slug, ...input }: InProject & Record<string, unknown>) => ({

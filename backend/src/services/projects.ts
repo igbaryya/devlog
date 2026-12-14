@@ -13,9 +13,14 @@ export interface Project {
   description: string;
   created: string;
   paths: string[];
+  /** Names that mean the same in this project, such as [Jenkins, build server]. Search finds each by the others. */
+  words: string[][];
   /** What this project's task IDs start with. */
   taskPrefix: string;
 }
+
+/** `data` is the file's frontmatter as it is, with whatever was added to it by hand. */
+type StoredProject = { data: Metadata; project: Project };
 
 const TITLE = /^# .*(?:\n+|$)/;
 
@@ -28,11 +33,15 @@ function toProject(slug: string, data: Metadata, body: string): Project {
     description: body.replace(TITLE, '').trim(),
     created: String(data.created ?? ''),
     paths: Array.isArray(data.paths) ? data.paths.map(String) : [],
+    words: toWordLists(data.words),
     taskPrefix: taskPrefix(slug),
   };
 }
 
-async function readProject(store: Store, slug: string): Promise<{ data: Metadata; project: Project } | null> {
+export const toWordLists = (value: unknown): string[][] =>
+  Array.isArray(value) ? value.filter(Array.isArray).map((list) => list.map(String)).filter((list) => list.length > 1) : [];
+
+async function readProject(store: Store, slug: string): Promise<StoredProject | null> {
   const file = projectFile(slug);
   const text = await store.read(file);
   if (text === null) return null;
@@ -48,8 +57,9 @@ async function requireProject(store: Store, slug: string) {
 
 /** `data` carries whatever else is in the file's frontmatter, so fields added by hand survive a save. */
 async function writeProject(store: Store, data: Metadata, project: Project) {
-  const { slug, name, created, paths, description } = project;
-  await store.write(projectFile(slug), renderDocument({ ...data, name, slug, created, paths }, `# ${name}\n\n${description}`));
+  const { slug, name, created, paths, words, description } = project;
+  const metadata = { ...data, name, slug, created, paths, words: words.length ? words : undefined };
+  await store.write(projectFile(slug), renderDocument(metadata, `# ${name}\n\n${description}`));
 }
 
 export async function listProjects(store: Store): Promise<Project[]> {
@@ -62,20 +72,26 @@ export async function getProject(store: Store, slug: string): Promise<Project> {
 }
 
 export async function createProject(store: Store, input: CreateProjectInput): Promise<Project> {
-  const project: Project = { ...input, paths: input.paths.map(resolveFolder), created: localDate(), taskPrefix: taskPrefix(input.slug) };
+  const project: Project = { ...input, paths: input.paths.map(resolveFolder), words: [], created: localDate(), taskPrefix: taskPrefix(input.slug) };
   if (!(await store.createDir(projectDir(input.slug)))) throw conflict(`A project with the slug "${input.slug}" already exists`);
   await writeProject(store, {}, project);
   return project;
 }
 
-export function updateProject(store: Store, slug: string, patch: UpdateProjectInput): Promise<Project> {
+/** The only way a project's file changes: read, change and write back while holding the project's lock. */
+export function changeProject(store: Store, slug: string, change: (stored: StoredProject) => StoredProject): Promise<Project> {
   return store.withLock(slug, async () => {
-    const { data, project } = await requireProject(store, slug);
-    const updated: Project = { ...project, ...patch, paths: patch.paths?.map(resolveFolder) ?? project.paths };
-    await writeProject(store, data, updated);
-    return updated;
+    const { data, project } = change(await requireProject(store, slug));
+    await writeProject(store, data, project);
+    return project;
   });
 }
+
+export const updateProject = (store: Store, slug: string, patch: UpdateProjectInput): Promise<Project> =>
+  changeProject(store, slug, ({ data, project }) => ({
+    data,
+    project: { ...project, ...patch, paths: patch.paths?.map(resolveFolder) ?? project.paths },
+  }));
 
 /** Moves the project's folder to trash/ instead of erasing it, so a mistaken delete is undone by moving it back. */
 export function deleteProject(store: Store, slug: string): Promise<{ movedTo: string }> {

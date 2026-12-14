@@ -66,6 +66,23 @@ const keysOf = (blocks: Block[]) => new Set(blocks.map((block) => blockKey(block
 /** The text blocks of an entry, without its headings. */
 export const passages = (content: string): string[] => toBlocks(content).filter((block) => !isHeading(block)).map((block) => block.text);
 
+export interface PlacedPassage {
+  /** The `##` heading it is under. */
+  section: string | null;
+  text: string;
+}
+
+/** Every text block with the section it is in. A smaller heading counts as a text block, because it says what the text under it is about. */
+export function placedPassages(content: string): PlacedPassage[] {
+  let section: string | null = null;
+  return toBlocks(content).flatMap(({ text }) => {
+    const heading = text.match(SECTION_HEADING)?.[1];
+    if (!heading) return [{ section, text }];
+    section = heading;
+    return [];
+  });
+}
+
 const sectionKeyOf = (text: string): SectionKey | undefined => {
   const heading = text.match(SECTION_HEADING)?.[1].toLowerCase();
   return JOURNAL_SECTIONS.find((section) => section.heading.toLowerCase() === heading)?.key;
@@ -130,14 +147,18 @@ function insertionPoint(merged: Block[], preceding: Block[]): number {
   return 0;
 }
 
+/** The words of a piece of Markdown, on one line. An underscore inside a name, as in max_age, is part of it. */
+export const plainText = (markdown: string): string =>
+  markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*`~>#]+|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 const EXCERPT_LENGTH = 180;
 
 /** The entry's opening words as plain text, for lists. */
 export function excerpt(content: string): string {
-  const text = (passages(content)[0] ?? '')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[*_`~>#]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const text = plainText(passages(content)[0] ?? '');
   return text.length <= EXCERPT_LENGTH ? text : `${text.slice(0, text.lastIndexOf(' ', EXCERPT_LENGTH))}…`;
 }

@@ -81,6 +81,24 @@ describe('MCP endpoint', () => {
     expect(viaRest.history.map((e: any) => e.actor)).toEqual(['devlog-test', 'devlog-test', 'devlog-test']);
   });
 
+  it('finds passages by other words, and reads a name the agent replaced under both', async () => {
+    const { revision } = (await call('get_journal', { project: 'devlog' })).structuredContent.entry;
+    const written = await call('write_journal', {
+      project: 'devlog',
+      whatHappened: '- **Moving the build server.** It runs on the old laptop now.',
+      names: [{ name: 'Jenkins', writtenAs: 'the build server' }, { name: 'Hive', writtenAs: 'deployment tool' }],
+      revision,
+    });
+    expect(written.structuredContent.namesRefused).toEqual(["Hive = deployment tool: the entry doesn't say that"]);
+
+    const found = (await call('search', { project: 'devlog', q: 'jenkins' })).structuredContent;
+    expect(found).toMatchObject({
+      results: [{ kind: 'journal', id: localDate(), passages: [{ section: 'What Happened', text: 'Moving the build server. It runs on the old laptop now.' }], missing: [] }],
+      related: [{ typed: 'jenkins', found: ['build server'] }],
+    });
+    expect((await call('search', { project: 'devlog', q: 'shortcut', kind: 'task' })).structuredContent.results).toMatchObject([{ id: 'DEV-001' }]);
+  });
+
   it('answers a missing project or task with a clear error', async () => {
     expect((await call('get_context', { project: 'nope' })).content[0].text).toBe('Project "nope" not found');
     expect((await call('get_task', { project: 'devlog', id: 'DEV-999' })).content[0].text).toBe('Task DEV-999 not found');

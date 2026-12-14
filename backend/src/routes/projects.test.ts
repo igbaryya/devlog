@@ -64,6 +64,28 @@ describe('projects', () => {
     expect(overview.activity[0]).toMatchObject({ text: 'Wrote in the journal', date: '2026-12-14', actor: 'you' });
   });
 
+  it('searches the journal and tasks, also by the project\'s own names', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    await send('PUT', '/projects/devlog/journal/2026-12-14', { content: '## Overview\n\nThe **build server** moved.' });
+    await send('POST', '/projects/devlog/tasks', { title: 'Back up the build server' });
+    const saved = await send('PUT', '/projects/devlog/words', { words: [['Jenkins', 'build server']] });
+    expect(saved.json().words).toEqual([['Jenkins', 'build server']]);
+
+    const found = await get('/projects/devlog/search?q=jenkins');
+    expect(found.counts).toEqual({ journal: 1, task: 1 });
+    expect((await get('/projects/devlog/search?q=jenkins&kind=journal')).results).toMatchObject([
+      { id: '2026-12-14', passages: [{ section: 'Overview', pieces: [{ text: 'The ', hit: false }, { text: 'build server', hit: true }, { text: ' moved.', hit: false }] }] },
+    ]);
+  });
+
+  it('refuses an empty search, one in a project that does not exist, and a name without a letter', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    const status = async (url: string) => (await app.inject({ method: 'GET', url: `/api${url}` })).statusCode;
+    expect(await status('/projects/devlog/search?q=%20')).toBe(400);
+    expect(await status('/projects/nope/search?q=board')).toBe(404);
+    expect((await send('PUT', '/projects/devlog/words', { words: [['Jenkins', '...']] })).statusCode).toBe(400);
+  });
+
   it('says which file to fix when its frontmatter is broken', async () => {
     await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
     fs.writeFileSync(path.join(dataDir, 'projects/devlog/project.md'), '---\nname: "unclosed\n---\n');

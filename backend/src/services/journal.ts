@@ -66,15 +66,17 @@ async function writeEntry(store: Store, slug: string, date: string, data: Metada
   return (await readEntry(store, slug, date))!;
 }
 
-export async function listEntries(store: Store, slug: string): Promise<JournalSummary[]> {
+/** Every entry in full, newest first. */
+export async function readEntries(store: Store, slug: string): Promise<JournalEntry[]> {
   await getProject(store, slug);
   const dates = await entryDates(store, slug);
   const entries = await Promise.all(dates.map((date) => readEntry(store, slug, date)));
-  return entries.flatMap((stored) => {
-    if (!stored) return [];
-    const { content, revision: _revision, ...summary } = stored.entry;
-    return [{ ...summary, excerpt: excerpt(content) }];
-  });
+  return entries.flatMap((stored) => (stored ? [stored.entry] : []));
+}
+
+export async function listEntries(store: Store, slug: string): Promise<JournalSummary[]> {
+  const entries = await readEntries(store, slug);
+  return entries.map(({ content, revision: _revision, ...summary }) => ({ ...summary, excerpt: excerpt(content) }));
 }
 
 /** Newest first. */

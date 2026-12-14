@@ -1,7 +1,8 @@
 import { FastifyInstance } from 'fastify';
-import { createProjectSchema, projectParamsSchema, updateProjectSchema } from '../schemas/projects';
+import { createProjectSchema, projectParamsSchema, saveWordsSchema, updateProjectSchema } from '../schemas/projects';
 import { getOverview } from '../services/overview';
 import { createProject, deleteProject, getProject, listProjects, updateProject } from '../services/projects';
+import { saveWords } from '../services/words';
 
 export async function projectsRoutes(fastify: FastifyInstance) {
   fastify.get('/projects', async () => listProjects(fastify.store));
@@ -16,6 +17,11 @@ export async function projectsRoutes(fastify: FastifyInstance) {
   fastify.patch('/projects/:slug', async (request) => {
     const { slug } = projectParamsSchema.parse(request.params);
     return updateProject(fastify.store, slug, updateProjectSchema.parse(request.body));
+  });
+
+  fastify.put('/projects/:slug/words', async (request) => {
+    const { slug } = projectParamsSchema.parse(request.params);
+    return saveWords(fastify.store, slug, saveWordsSchema.parse(request.body));
   });
 
   fastify.delete('/projects/:slug', async (request) => deleteProject(fastify.store, projectParamsSchema.parse(request.params).slug));
