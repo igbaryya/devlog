@@ -1,7 +1,8 @@
 import { TASK_STATUSES, type TaskStatus } from '../schemas/tasks';
 import type { Store } from '../storage/store';
 import { readHistory } from './history';
-import { latestEntry, listEntries, type JournalEntry, type JournalSummary } from './journal';
+import { readEntries, type JournalEntry } from './journal';
+import { currentMemory, type Memory } from './memories';
 import { getProject, type Project } from './projects';
 import { listTasks, type TaskView } from './tasks';
 
@@ -22,24 +23,26 @@ export interface Activity {
 export interface Overview {
   project: Project;
   latestEntry: JournalEntry | null;
+  /** Only at the times there is one: see memories.ts. */
+  memory: Memory | null;
   active: TaskView[];
   recentlyDone: TaskView[];
   counts: Record<TaskStatus, number>;
   activity: Activity[];
 }
 
-export async function getOverview(store: Store, slug: string): Promise<Overview> {
-  const [project, entry, entries, tasks, history] = await Promise.all([
+export async function getOverview(store: Store, slug: string, now = new Date()): Promise<Overview> {
+  const [project, entries, tasks, history] = await Promise.all([
     getProject(store, slug),
-    latestEntry(store, slug),
-    listEntries(store, slug),
+    readEntries(store, slug),
     listTasks(store, slug),
     readHistory(store, slug),
   ]);
 
   return {
     project,
-    latestEntry: entry,
+    latestEntry: entries[0] ?? null,
+    memory: currentMemory(entries, now),
     active: tasks.filter((task) => ACTIVE.includes(task.status)).sort((a, b) => ACTIVE.indexOf(a.status) - ACTIVE.indexOf(b.status)),
     recentlyDone: recentlyDone(tasks).slice(0, RECENTLY_DONE),
     counts: Object.fromEntries(TASK_STATUSES.map((status) => [status, tasks.filter((t) => t.status === status).length])) as Overview['counts'],
@@ -54,6 +57,6 @@ export const recentlyDone = (tasks: TaskView[], since = ''): TaskView[] =>
     .filter((task) => task.status === 'done' && (task.completed ?? '') >= since)
     .sort((a, b) => (b.completed ?? '').localeCompare(a.completed ?? ''));
 
-function journalActivity({ date, updated, updatedBy }: JournalSummary): Activity[] {
+function journalActivity({ date, updated, updatedBy }: JournalEntry): Activity[] {
   return updated ? [{ at: updated, actor: updatedBy ?? '', text: 'Wrote in the journal', taskId: null, date }] : [];
 }

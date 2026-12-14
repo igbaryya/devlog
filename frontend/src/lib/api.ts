@@ -60,9 +60,14 @@ export type SubtaskPatch = Partial<Pick<Subtask, 'title' | 'done'>>;
 
 export type Activity = { at: string; actor: string; text: string; taskId: string | null; date: string | null };
 
+/** A look back at earlier days, oldest first. The text is Markdown from the journal. */
+export type Memory = { title: string; days: { date: string; text: string }[] };
+
 export type Overview = {
   project: Project;
   latestEntry: JournalEntry | null;
+  /** Only at certain times: the first day of a week, and in the evening. */
+  memory: Memory | null;
   active: Task[];
   recentlyDone: Task[];
   counts: Record<TaskStatus, number>;

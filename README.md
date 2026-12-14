@@ -103,6 +103,19 @@ first. When none has them all, the closest ones show what they lack.
 list of such names is in **Settings → Search words**. Agents add to it as they write, only for wordings that are really in
 the entry, and never a pair you took out.
 
+## Memories
+
+Now and then the overview looks back at earlier work, in the journal's own words. Most of the time there is no memory, so
+that one is worth reading when it comes.
+
+| When | What it shows |
+|---|---|
+| The first day of a week, until 18:00 | Last week, one sentence a day: each entry's opening |
+| Every evening from 18:00 | The Overview of the same day years, 6 months, 3 months or a month ago; the furthest one that has an entry |
+
+The day a week starts follows your machine's region. **×** hides the memory you see, not the next one. The times are at the
+top of `backend/src/services/memories.ts`.
+
 ## Files
 
 ```

@@ -162,3 +162,23 @@ export function excerpt(content: string): string {
   const text = plainText(passages(content)[0] ?? '');
   return text.length <= EXCERPT_LENGTH ? text : `${text.slice(0, text.lastIndexOf(' ', EXCERPT_LENGTH))}…`;
 }
+
+/** What the entry says about its day as a whole, as Markdown. Its opening words when it has no Overview. */
+export function overviewText(content: string): string {
+  const overview = placedPassages(content).filter(({ section }) => section?.toLowerCase() === 'overview');
+  return overview.map(({ text }) => text).join('\n\n') || excerpt(content);
+}
+
+const SENTENCES = new Intl.Segmenter('en', { granularity: 'sentence' });
+/** An opening shorter than this, such as "A wide day.", says too little without the sentence after it. */
+const OPENING_WORDS = 8;
+
+/** The day in a sentence, as plain text: the entry's first one. */
+export function openingSentence(content: string): string {
+  let opening = '';
+  for (const { segment } of SENTENCES.segment(plainText(passages(content)[0] ?? ''))) {
+    opening += segment;
+    if (opening.trim().split(' ').length >= OPENING_WORDS) break;
+  }
+  return opening.trim();
+}

@@ -16,3 +16,15 @@ export function daysAgo(days: number, from: Date = new Date()): Date {
   at.setDate(at.getDate() - days);
   return at;
 }
+
+/** The days of the calendar week that `at` is in, first and last. */
+export function weekOf(at: Date): { from: string; to: string } {
+  const start = daysAgo((at.getDay() - firstWeekday() + 7) % 7, at);
+  return { from: localDate(start), to: localDate(daysAgo(-6, start)) };
+}
+
+/** 0 is Sunday. Follows this machine's region; Monday when it can't tell. */
+function firstWeekday(): number {
+  const info = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number } };
+  return (info.getWeekInfo?.().firstDay ?? 1) % 7;
+}

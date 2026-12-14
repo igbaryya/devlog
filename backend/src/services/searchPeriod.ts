@@ -1,4 +1,4 @@
-import { daysAgo, localDate } from '../utils/dates';
+import { daysAgo, localDate, weekOf } from '../utils/dates';
 
 /** A stretch of days named in a search, such as "last week" or "november". Both ends count. */
 export interface Period {
@@ -64,12 +64,5 @@ function oneDay(name: string, day: string, year: string | undefined, now: Date):
 function calendarUnit(unit: string, back: number, now: Date): Days {
   if (unit === 'year') return { from: `${now.getFullYear() - back}-01-01`, to: `${now.getFullYear() - back}-12-31` };
   if (unit === 'month') return wholeMonth(now.getFullYear(), now.getMonth() - back);
-  const weekStart = daysAgo(((now.getDay() - firstWeekday() + 7) % 7) + back * 7, now);
-  return { from: localDate(weekStart), to: localDate(daysAgo(-6, weekStart)) };
-}
-
-/** 0 is Sunday. Follows this machine's region; Monday when it can't tell. */
-function firstWeekday(): number {
-  const info = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number } };
-  return (info.getWeekInfo?.().firstDay ?? 1) % 7;
+  return weekOf(daysAgo(back * 7, now));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { excerpt, mergeEdits, passages, placedPassages, replaceSections } from './journalText';
+import { excerpt, mergeEdits, openingSentence, overviewText, passages, placedPassages, replaceSections } from './journalText';
 
 const ENTRY = '## Overview\n\nA calm day.\n\n## What Happened\n\n- Built the board\n- Fixed the search\n\n## Next Steps\n\nPolish.';
 
@@ -68,5 +68,24 @@ describe('mergeEdits', () => {
 describe('excerpt', () => {
   it('is the first passage without its Markdown', () => {
     expect(excerpt('## Overview\n\nMade the **board** [fast](http://x.y).\n\nMore.')).toBe('Made the board fast.');
+  });
+});
+
+describe('overviewText', () => {
+  it('is the whole Overview as Markdown, or the opening words of an entry without one', () => {
+    expect(overviewText('## Overview\n\nMade the **board**.\n\nMore.\n\n## Notes\n\nOther.')).toBe('Made the **board**.\n\nMore.');
+    expect(overviewText('## Notes\n\nMade the **board**.')).toBe('Made the board.');
+    expect(overviewText('## Overview\n\n## Notes')).toBe('');
+  });
+});
+
+describe('openingSentence', () => {
+  it.each([
+    ['I drew the **new** board and made it fast. Then I rested.', 'I drew the new board and made it fast.'],
+    ['A wide day. The board got its columns in the morning. Then I rested.', 'A wide day. The board got its columns in the morning.'],
+    ['Version 1.2 of the board went live before noon. Then I rested.', 'Version 1.2 of the board went live before noon.'],
+    ['A calm day.', 'A calm day.'],
+  ])('sums up "%s"', (overview, sentence) => {
+    expect(openingSentence(`## Overview\n\n${overview}\n\n## Next Steps\n\nPolish.`)).toBe(sentence);
   });
 });

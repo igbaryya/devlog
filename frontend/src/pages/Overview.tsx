@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { Byline } from '@/components/Byline';
 import { Markdown } from '@/components/Markdown';
+import { MemoryCard } from '@/components/MemoryCard';
 import { Page } from '@/components/Page';
 import { LoadError, TextSkeleton } from '@/components/Skeleton';
 import { StatusIcon } from '@/components/TaskIcons';
 import { DueDate, SubtaskCount } from '@/components/TaskMeta';
 import { TaskProgress } from '@/components/TaskProgress';
 import { useApi } from '@/hooks/useApi';
+import { useHour } from '@/hooks/useHour';
 import { useProject } from '@/hooks/useProject';
 import { api, type Activity, type JournalEntry, type Task } from '@/lib/api';
 import { sectionOf, withoutEmptySections } from '@/lib/journal';
@@ -17,7 +19,8 @@ import { dayName, formatDateTime, formatLongDay, formatShortDay, timeAgo } from 
 
 export function Overview() {
   const { project, version } = useProject();
-  const { data, error } = useApi(() => api.projects.overview(project.slug), `overview:${version}`);
+  const hour = useHour();
+  const { data, error } = useApi(() => api.projects.overview(project.slug), `overview:${version}:${hour}`);
 
   return (
     <Page title={project.name} width="max-w-6xl">
@@ -27,6 +30,7 @@ export function Overview() {
       {data && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="space-y-5">
+            {data.memory && <MemoryCard key={project.slug} slug={project.slug} memory={data.memory} />}
             <LatestEntry slug={project.slug} entry={data.latestEntry} />
             <RecentActivity slug={project.slug} activity={data.activity} />
           </div>
