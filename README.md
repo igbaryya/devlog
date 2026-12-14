@@ -60,7 +60,8 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | `list_projects` | Every project; with `cwd`, also which one is developed in that folder |
 | `get_context` | Today's entry, the one before it, open tasks, and tasks finished in the last week |
 | `get_journal` / `write_journal` | Read a day's entry; create it, or rework the sections that changed |
-| `list_tasks` / `get_task` | Tasks by status, priority or search words; one task with its history |
+| `search` | Passages in the journal and tasks, by what they are about |
+| `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its history |
 | `create_task` / `update_task` / `delete_task` | Tasks |
 | `create_subtask` / `update_subtask` / `delete_subtask` | Subtasks |
 
@@ -81,12 +82,33 @@ You can edit anything, in the portal or in a text editor.
 - **At the same time:** if an agent writes while you are editing the same entry, your save merges the two versions by
   passage. If you both changed the same task description, the portal tells you and keeps what you typed.
 
+## Search
+
+⌘K (Ctrl+K) searches the open project from any page, and opens a day at the passage it found.
+
+| You type | It finds |
+|---|---|
+| `releases` | release, released, releasing |
+| `login` | "sign-in", and other words developers use for the same thing (`backend/src/services/relatedWords.ts`) |
+| `jenkins` | "the build server", if the project says they are the same |
+| `kindel` | "Kindle", when nothing says "kindel"; it tells you so |
+| `paypal last week` | Only that week. Also `yesterday`, `november`, `3 dec`, `last 7 days`, `2026-12-03` |
+| `"build server"` | Exactly these words |
+| `SHO-001` | That task, and where it is mentioned |
+
+Each bullet, paragraph, task title and subtask is scored on its own, with BM25. Days and tasks that have all your words come
+first. When none has them all, the closest ones show what they lack.
+
+**Your own names.** The journal is in plain English, so it says "the build server" where you would look for Jenkins. The
+list of such names is in **Settings → Search words**. Agents add to it as they write, only for wordings that are really in
+the entry, and never a pair you took out.
+
 ## Files
 
 ```
 projects/
   shop/
-    project.md              name, description, code folders
+    project.md              name, description, code folders, names for search
     journal/2026-01-15.md   one file per day
     tasks/tasks.md          every task, in board order
     tasks/history.md        what changed, when, and who did it
