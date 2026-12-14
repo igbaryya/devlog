@@ -1,0 +1,202 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* DevLog — ink on cool paper. Light tokens here; the dark theme below overrides the same names.
+   src/lib/theme.ts sets data-theme on <html>. */
+@theme {
+  --color-background: #f5f7f9;
+  --color-foreground: #1c2533;
+  --color-card: #ffffff;
+  --color-muted: #e9edf2;
+  --color-muted-foreground: #5d6a7c;
+  --color-border: #dfe4eb;
+  --color-input: #cfd6e0;
+  --color-primary: #2f4f86;
+  --color-primary-foreground: #ffffff;
+  --color-destructive: #b0413a;
+  --color-success: #2b7a58;
+  --color-warning: #8f6112;
+
+  --color-status-backlog: #7d899a;
+  --color-status-todo: #5878aa;
+  --color-status-in-progress: #b27a1c;
+  --color-status-in-review: #7a64b0;
+  --color-status-done: #2f8560;
+  --color-status-blocked: #bb4e45;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  /* What the journal is read and written in. All of these ship with an operating system; nothing is downloaded. */
+  --font-serif: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --shadow-card: 0 1px 2px rgb(28 37 51 / 0.05);
+  --shadow-lift: 0 2px 4px rgb(28 37 51 / 0.05), 0 8px 20px -6px rgb(28 37 51 / 0.12);
+  --shadow-float: 0 4px 12px rgb(28 37 51 / 0.06), 0 24px 48px -12px rgb(28 37 51 / 0.2);
+
+  --ease-settle: cubic-bezier(0.22, 0.8, 0.28, 1);
+  --animate-rise: rise 320ms var(--ease-settle) both;
+  --animate-settle: settle 220ms var(--ease-settle);
+  --animate-fade: fade 200ms ease-out both;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes settle {
+    from { opacity: 0.4; transform: scale(0.97); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+  }
+}
+
+html {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: #11151c;
+  --color-foreground: #dfe5ee;
+  --color-card: #181d26;
+  --color-muted: #222934;
+  --color-muted-foreground: #93a0b3;
+  --color-border: #28303d;
+  --color-input: #364152;
+  --color-primary: #9ab7ee;
+  --color-primary-foreground: #121822;
+  --color-destructive: #ea8c84;
+  --color-success: #6cc39c;
+  --color-warning: #dcae5d;
+
+  --color-status-backlog: #8793a5;
+  --color-status-todo: #86a5da;
+  --color-status-in-progress: #d9a54c;
+  --color-status-in-review: #ab97de;
+  --color-status-done: #62b892;
+  --color-status-blocked: #e07f76;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.2), 0 8px 20px -6px rgb(0 0 0 / 0.45);
+  --shadow-float: 0 4px 12px rgb(0 0 0 / 0.25), 0 24px 48px -12px rgb(0 0 0 / 0.6);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 60%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+/* Rendered Markdown, in DevLog's colours in both themes. Outside any layer, because the typography plugin sets its own in a later one. */
+.prose {
+  --tw-prose-body: var(--color-foreground);
+  --tw-prose-headings: var(--color-foreground);
+  --tw-prose-links: var(--color-primary);
+  --tw-prose-bold: var(--color-foreground);
+  --tw-prose-counters: var(--color-muted-foreground);
+  --tw-prose-bullets: var(--color-input);
+  --tw-prose-hr: var(--color-border);
+  --tw-prose-quotes: var(--color-muted-foreground);
+  --tw-prose-quote-borders: var(--color-border);
+  --tw-prose-code: var(--color-foreground);
+  --tw-prose-pre-code: var(--color-foreground);
+  --tw-prose-pre-bg: var(--color-muted);
+  --tw-prose-th-borders: var(--color-input);
+  --tw-prose-td-borders: var(--color-border);
+}
+
+/* Set for one frame while the theme changes (src/lib/theme.ts). */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+@layer components {
+  /* Menus and dialogs live in the browser's top layer, so they animate in from @starting-style and out with allow-discrete. */
+  .popover {
+    margin: 0;
+    inset: auto;
+    top: calc(anchor(bottom) + 6px);
+    left: anchor(left);
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 140ms ease-out, transform 140ms var(--ease-settle), display 140ms allow-discrete, overlay 140ms allow-discrete;
+  }
+  .popover:popover-open {
+    opacity: 1;
+    transform: none;
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  .dialog {
+    margin: 12vh auto auto;
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    transition: opacity 200ms ease-out, transform 200ms var(--ease-settle), display 200ms allow-discrete, overlay 200ms allow-discrete;
+  }
+  .dialog[open] {
+    opacity: 1;
+    transform: none;
+    @starting-style {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+  }
+  .dialog::backdrop {
+    background-color: rgb(17 21 28 / 0);
+    transition: background-color 200ms ease-out, display 200ms allow-discrete, overlay 200ms allow-discrete;
+  }
+  .dialog[open]::backdrop {
+    background-color: rgb(17 21 28 / 0.35);
+    @starting-style {
+      background-color: rgb(17 21 28 / 0);
+    }
+  }
+
+  /* Opens to its content's height: the grid row grows from 0fr to 1fr. */
+  .collapse-row {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows 220ms var(--ease-settle), visibility 220ms;
+  }
+  .collapse-row[data-open="true"] {
+    grid-template-rows: 1fr;
+    visibility: visible;
+  }
+  .collapse-row > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

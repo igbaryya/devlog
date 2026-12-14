@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import type { Task } from '@/lib/api';
+import { monthGrid, shiftMonth } from '@/lib/calendar';
+import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
+import { slugify } from '@/lib/projects';
+import { actorLabel, filterTasks, moveTask, NO_FILTER, tasksIn } from '@/lib/tasks';
+
+const task = (id: string, fields: Partial<Task> = {}): Task => ({
+  id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], revision: '', ...fields,
+});
+
+describe('tasks', () => {
+  const tasks = [task('A'), task('B'), task('C', { status: 'done' })];
+
+  it('moves a task before another one, to the end, or just to another status', () => {
+    expect(moveTask(tasks, 'B', 'todo', 'A').map((t) => t.id)).toEqual(['B', 'A', 'C']);
+    expect(moveTask(tasks, 'A', 'backlog', null).map((t) => [t.id, t.status])).toEqual([['B', 'todo'], ['C', 'done'], ['A', 'backlog']]);
+    expect(moveTask(tasks, 'A', 'done').map((t) => t.id)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('shows the latest finished task first', () => {
+    const done = [task('A', { status: 'done', completed: '2026-12-01' }), task('B', { status: 'done', completed: '2026-12-02' })];
+    expect(tasksIn(done, 'done').map((t) => t.id)).toEqual(['B', 'A']);
+  });
+
+  it('finds every word of a search, in any order and also in subtasks', () => {
+    const board = task('D', { title: 'Build the board', subtasks: [{ id: 'D_s1', title: 'Drag cards', done: false }] });
+    expect(filterTasks([...tasks, board], { ...NO_FILTER, search: 'drag BOARD' })).toEqual([board]);
+  });
+
+  it('names an agent readably', () => {
+    expect(['you', 'claude-code'].map(actorLabel)).toEqual(['You', 'Claude Code']);
+  });
+});
+
+describe('journal', () => {
+  it('finds a section, and leaves out the ones still empty', () => {
+    const content = BLANK_ENTRY.replace('## Challenges\n', '## Challenges\n\nA slow search.\n');
+    expect(sectionOf(content, 'Challenges')).toBe('A slow search.');
+    expect(sectionOf(content, 'Overview')).toBeNull();
+    expect(withoutEmptySections(content)).toBe('## Challenges\n\nA slow search.');
+    expect(withoutEmptySections(BLANK_ENTRY)).toBe('');
+  });
+});
+
+describe('calendar', () => {
+  it('lays out whole weeks from either first day', () => {
+    // December 1, 2026 is a Tuesday.
+    expect(monthGrid('2026-12', 0).slice(0, 4)).toEqual([null, null, '2026-12-01', '2026-12-02']);
+    expect(monthGrid('2026-12', 1).slice(0, 2)).toEqual([null, '2026-12-01']);
+    expect(monthGrid('2026-12', 1).length % 7).toBe(0);
+  });
+
+  it('steps across a year', () => {
+    expect([shiftMonth('2026-12', 1), shiftMonth('2026-01', -1)]).toEqual(['2027-01', '2025-12']);
+  });
+});
+
+describe('slugify', () => {
+  it.each([['My App 2', 'my-app-2'], ['  Café — Über  ', 'cafe-uber'], ['مشروع', '']])('%s → "%s"', (name, slug) => {
+    expect(slugify(name)).toBe(slug);
+  });
+});

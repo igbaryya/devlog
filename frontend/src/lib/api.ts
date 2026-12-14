@@ -1,0 +1,131 @@
+const BASE_URL = '/api';
+
+export type TaskStatus = 'backlog' | 'todo' | 'in-progress' | 'in-review' | 'done' | 'blocked';
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
+
+export type Project = {
+  slug: string;
+  name: string;
+  description: string;
+  created: string;
+  /** Folders whose agents keep this project up to date. */
+  paths: string[];
+  taskPrefix: string;
+};
+
+export type ProjectInput = Pick<Project, 'name' | 'slug' | 'description' | 'paths'>;
+
+export type JournalEntry = {
+  project: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Markdown, without the date title. */
+  content: string;
+  updated: string | null;
+  /** 'you', or the name of the agent that wrote last. */
+  updatedBy: string | null;
+  revision: string;
+};
+
+export type JournalSummary = Omit<JournalEntry, 'content' | 'revision'> & { excerpt: string };
+
+export type Subtask = { id: string; title: string; done: boolean };
+
+export type Task = {
+  id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  created: string;
+  updated: string | null;
+  due: string | null;
+  completed: string | null;
+  subtasks: Subtask[];
+  /** Identifies the title and description, so an edit of either can't overwrite a newer one. */
+  revision: string;
+};
+
+export type TaskEvent = { at: string; taskId: string; actor: string; text: string };
+export type TaskDetails = Task & { history: TaskEvent[] };
+
+export type TaskInput = Pick<Task, 'title'> & Partial<Pick<Task, 'description' | 'status' | 'priority' | 'due'>>;
+export type TaskPatch = Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'due' | 'revision'>> & {
+  /** Place it before this task, or last when null. */
+  beforeId?: string | null;
+};
+export type SubtaskPatch = Partial<Pick<Subtask, 'title' | 'done'>>;
+
+export type Activity = { at: string; actor: string; text: string; taskId: string | null; date: string | null };
+
+export type Overview = {
+  project: Project;
+  latestEntry: JournalEntry | null;
+  active: Task[];
+  recentlyDone: Task[];
+  counts: Record<TaskStatus, number>;
+  activity: Activity[];
+};
+
+export type McpSession = {
+  id: string;
+  client: { name: string; version: string } | null;
+  connectedAt: string;
+  lastSeenAt: string;
+  toolCalls: number;
+  active: boolean;
+};
+
+export type Settings = {
+  mcp: { name: string; url: string; activeWindowMinutes: number; connected: number; sessions: McpSession[] };
+  dataDir: string;
+};
+
+const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  // No login (local-only tool). The backend still requires this header on writes so that another
+  // site open in the browser cannot post to it — see backend/src/plugins/localGuard.ts.
+  const headers: Record<string, string> = { 'x-devlog': '1' };
+  if (options?.body) headers['Content-Type'] = 'application/json';
+
+  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error ?? 'DevLog’s backend isn’t answering. Is it running?');
+  return data as T;
+}
+
+const tasksPath = (slug: string, id = '') => `/projects/${slug}/tasks${id && `/${id}`}`;
+const subtasksPath = (slug: string, taskId: string, id = '') => `${tasksPath(slug, taskId)}/subtasks${id && `/${id}`}`;
+
+export const api = {
+  projects: {
+    list: () => request<Project[]>('/projects'),
+    create: (body: ProjectInput) => request<Project>('/projects', json('POST', body)),
+    update: (slug: string, body: Partial<Omit<ProjectInput, 'slug'>>) => request<Project>(`/projects/${slug}`, json('PATCH', body)),
+    remove: (slug: string) => request<{ movedTo: string }>(`/projects/${slug}`, { method: 'DELETE' }),
+    overview: (slug: string) => request<Overview>(`/projects/${slug}/overview`),
+  },
+  journal: {
+    list: (slug: string) => request<JournalSummary[]>(`/projects/${slug}/journal`),
+    get: (slug: string, date: string) => request<JournalEntry>(`/projects/${slug}/journal/${date}`),
+    // keepalive lets the last save finish when the tab is being closed.
+    save: (slug: string, date: string, body: { content: string; baseContent: string }) =>
+      request<JournalEntry>(`/projects/${slug}/journal/${date}`, { ...json('PUT', body), keepalive: JSON.stringify(body).length < 60_000 }),
+  },
+  tasks: {
+    list: (slug: string) => request<Task[]>(tasksPath(slug)),
+    get: (slug: string, id: string) => request<TaskDetails>(tasksPath(slug, id)),
+    // The developer typed this title on purpose, so a second task with the same one is theirs to make.
+    create: (slug: string, body: TaskInput) => request<Task>(tasksPath(slug), json('POST', { ...body, allowDuplicate: true })),
+    update: (slug: string, id: string, body: TaskPatch) => request<Task>(tasksPath(slug, id), json('PATCH', body)),
+    remove: (slug: string, id: string) => request<{ deleted: string }>(tasksPath(slug, id), { method: 'DELETE' }),
+  },
+  subtasks: {
+    create: (slug: string, taskId: string, title: string) => request<Task>(subtasksPath(slug, taskId), json('POST', { title })),
+    update: (slug: string, taskId: string, id: string, body: SubtaskPatch) => request<Task>(subtasksPath(slug, taskId, id), json('PATCH', body)),
+    remove: (slug: string, taskId: string, id: string) => request<Task>(subtasksPath(slug, taskId, id), { method: 'DELETE' }),
+  },
+  settings: () => request<Settings>('/settings'),
+  eventsUrl: `${BASE_URL}/events`,
+};
