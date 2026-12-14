@@ -1,0 +1,106 @@
+# DevLog
+
+A development journal and task list that your coding agents keep up to date. Each project gets one diary entry per day,
+written in plain English, and a task board. Everything is a Markdown file on your machine.
+
+Runs locally only. Both servers bind to `127.0.0.1`, and there is no login.
+
+| Part | Stack | Port |
+|---|---|---|
+| Backend | Fastify 5 + TypeScript, zod, MCP SDK | 4200 |
+| Frontend | React 19 + Vite 8 + Tailwind 4 | 5193 (proxies `/api` to the backend) |
+
+## Setup
+
+```bash
+npm run install:all
+npm run dev
+```
+
+Open http://localhost:5193 and create a project. Give it its code folders: that is how an agent knows its work belongs
+there. To change the port or where the files live, copy `backend/.env.example` to `backend/.env`.
+
+## Scripts (root)
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Backend (`tsx watch`) and frontend (Vite) together; either exiting stops both |
+| `npm test` | Backend and frontend tests (vitest), against throwaway data folders |
+| `npm run lint` | Backend typecheck and frontend ESLint |
+| `npm run build` | Backend `tsc` and frontend production build |
+
+## Connecting agents
+
+DevLog has no model of its own. Agents you already work with connect over MCP and write from the context they have.
+DevLog has to be running for them to write.
+
+```bash
+claude mcp add --transport http --scope user devlog http://127.0.0.1:4200/mcp
+```
+
+On connecting, an agent is told when to journal and how (`backend/src/mcp/instructions.ts`). It finds the project by the
+folder it works in, reads the day so far and the open tasks, then updates both. Folders that belong to no project are
+left alone.
+
+### Hooks
+
+The instructions alone aren't reliable: in test sessions with Claude Code, agents finished about half of them without
+journaling. The hooks in **Settings → Agents** close that gap. Merge them into `~/.claude/settings.json`.
+
+- DevLog hears about every file Claude Code edits, and every journal entry it writes.
+- If a turn ends with changes in a project that aren't journaled, DevLog sends the agent back once to write them down.
+  The agent then repeats its final reply.
+- Claude Code ignores the hooks when DevLog isn't running.
+- Files changed through shell commands aren't seen.
+
+### Tools
+
+| Tool | What it does |
+|---|---|
+| `list_projects` | Every project; with `cwd`, also which one is developed in that folder |
+| `get_context` | Today's entry, the one before it, open tasks, and tasks finished in the last week |
+| `get_journal` / `write_journal` | Read a day's entry; create it, or rework the sections that changed |
+| `list_tasks` / `get_task` | Tasks by status, priority or search words; one task with its history |
+| `create_task` / `update_task` / `delete_task` | Tasks |
+| `create_subtask` / `update_subtask` / `delete_subtask` | Subtasks |
+
+What DevLog enforces, whatever the agent does:
+
+- **One entry per day.** A second one is refused; the agent has to update the first.
+- **No code in the journal.** Code blocks are refused.
+- **Done needs a reason.** Setting a task to done takes a note on what confirmed it, which goes into the task's history.
+- **No duplicate tasks.** A title that already exists is refused unless the agent says it is meant.
+
+## Your edits
+
+You can edit anything, in the portal or in a text editor.
+
+- **In the journal:** DevLog remembers which passages an agent wrote. Every other passage is yours, and an agent's update
+  is refused unless it keeps yours word for word. It also can't bring back a passage you removed.
+- **In tasks:** an agent has to have read the current title and description before it can change them.
+- **At the same time:** if an agent writes while you are editing the same entry, your save merges the two versions by
+  passage. If you both changed the same task description, the portal tells you and keeps what you typed.
+
+## Files
+
+```
+projects/
+  shop/
+    project.md              name, description, code folders
+    journal/2026-01-15.md   one file per day
+    tasks/tasks.md          every task, in board order
+    tasks/history.md        what changed, when, and who did it
+trash/                      deleted projects; move a folder back to restore it
+```
+
+- Each file is Markdown with YAML frontmatter. Open pages follow changes to the files as they happen.
+- `projects/` and `trash/` are in `.gitignore`, so your journals stay out of this repository. Remove those two lines to
+  version them.
+- Task IDs start with the first three letters of the project's slug (`shop` → `SHO-001`), and a number is never used
+  twice. Projects whose slugs start alike share a prefix, so an ID is only unique within its project.
+
+## Access
+
+Anything on this machine can use the API. Other websites open in your browser can't: requests must go to a loopback host,
+a browser request must come from a localhost page, and every write needs the `x-devlog: 1` header (MCP requests need a
+JSON body instead), which a cross-site page can't send.
