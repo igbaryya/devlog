@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Home, ListTodo, Search, Settings } from 'lucide-react';
+import { BookOpen, Home, ListTodo, Settings } from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -19,28 +19,21 @@ import { Logo } from '@/components/Logo';
 import { ProjectList } from '@/components/ProjectList';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { useApi } from '@/hooks/useApi';
-import { SEARCH_SHORTCUT } from '@/hooks/useSearchShortcut';
 import { api, type Project } from '@/lib/api';
 
 const NAV = [
   { section: '', label: 'Overview', icon: Home },
   { section: 'journal', label: 'Journal', icon: BookOpen },
   { section: 'tasks', label: 'Tasks', icon: ListTodo },
-  { section: 'settings', label: 'Settings', icon: Settings },
 ];
 
-type Props = { project: Project; projects: Project[]; version: number; onSearch: () => void; onProjectCreated: () => void };
+type Props = { project: Project; projects: Project[]; version: number; onProjectCreated: () => void };
 
 /** The glass down the left: the open project's pages, then every project. Folds to a rail of icons, or away on a phone. */
-export function AppSidebar({ project, projects, version, onSearch, onProjectCreated }: Props) {
-  const { open, isMobile, setOpenMobile } = useSidebar();
+export function AppSidebar({ project, projects, version, onProjectCreated }: Props) {
+  const { open, isMobile } = useSidebar();
   const labelled = open || isMobile;
   const section = useLocation().pathname.split('/')[2] ?? '';
-
-  const search = () => {
-    setOpenMobile(false);
-    onSearch();
-  };
 
   return (
     <Sidebar collapsible="icon" value={section} aria-label="DevLog">
@@ -55,13 +48,6 @@ export function AppSidebar({ project, projects, version, onSearch, onProjectCrea
           <SidebarGroupLabel><span>{project.name}</span></SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton value="search" tooltip={`Search ${SEARCH_SHORTCUT}`} aria-keyshortcuts="Meta+K Control+K" onClick={search}>
-                  <Search strokeWidth={1.75} />
-                  <span>Search</span>
-                </SidebarMenuButton>
-                <SidebarMenuBadge aria-hidden>{SEARCH_SHORTCUT}</SidebarMenuBadge>
-              </SidebarMenuItem>
               {NAV.map(({ section: to, label, icon: Icon }) => (
                 <SidebarMenuItem key={label}>
                   <SidebarMenuButton value={to} tooltip={label} render={<Link to={`/${project.slug}${to && `/${to}`}`} />}>
@@ -76,8 +62,27 @@ export function AppSidebar({ project, projects, version, onSearch, onProjectCrea
         </SidebarGroup>
         <ProjectList current={project} projects={projects} onCreated={onProjectCreated} />
       </SidebarContent>
-      {labelled && <SidebarFooter><div><ThemeSwitcher /></div></SidebarFooter>}
+      <SidebarFooter>
+        <div className="flex items-center gap-2">
+          {labelled && <ThemeSwitcher />}
+          <SettingsLink slug={project.slug} titled={labelled} />
+        </div>
+      </SidebarFooter>
     </Sidebar>
+  );
+}
+
+/** An icon beside the theme. On the rail of icons, Glisse shows its label on hover, as it does for the pages. */
+function SettingsLink({ slug, titled }: { slug: string; titled: boolean }) {
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton value="settings" tooltip="Settings" title={titled ? 'Settings' : undefined} render={<Link to={`/${slug}/settings`} />}>
+          <Settings strokeWidth={1.75} />
+          <span className="sr-only">Settings</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }
 

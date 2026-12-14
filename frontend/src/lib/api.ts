@@ -71,7 +71,6 @@ export type Overview = {
   active: Task[];
   recentlyDone: Task[];
   counts: Record<TaskStatus, number>;
-  activity: Activity[];
 };
 
 export type SearchKind = 'journal' | 'task';
@@ -143,6 +142,7 @@ export const api = {
     saveWords: (slug: string, body: { words: string[][]; baseWords: string[][] }) => request<Project>(`/projects/${slug}/words`, json('PUT', body)),
     remove: (slug: string) => request<{ movedTo: string }>(`/projects/${slug}`, { method: 'DELETE' }),
     overview: (slug: string) => request<Overview>(`/projects/${slug}/overview`),
+    activity: (slug: string) => request<Activity[]>(`/projects/${slug}/activity`),
   },
   journal: {
     list: (slug: string) => request<JournalSummary[]>(`/projects/${slug}/journal`),

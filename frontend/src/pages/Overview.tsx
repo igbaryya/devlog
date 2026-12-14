@@ -12,10 +12,9 @@ import { TaskProgress } from '@/components/TaskProgress';
 import { useApi } from '@/hooks/useApi';
 import { useHour } from '@/hooks/useHour';
 import { useProject } from '@/hooks/useProject';
-import { api, type Activity, type JournalEntry, type Task } from '@/lib/api';
+import { api, type JournalEntry, type Task } from '@/lib/api';
 import { sectionOf, withoutEmptySections } from '@/lib/journal';
-import { actorLabel } from '@/lib/tasks';
-import { dayName, formatDateTime, formatLongDay, formatShortDay, timeAgo } from '@/lib/time';
+import { dayName, formatLongDay, timeAgo } from '@/lib/time';
 
 export function Overview() {
   const { project, version } = useProject();
@@ -32,7 +31,6 @@ export function Overview() {
           <div className="space-y-5">
             {data.memory && <MemoryCard key={project.slug} slug={project.slug} memory={data.memory} />}
             <LatestEntry slug={project.slug} entry={data.latestEntry} />
-            <RecentActivity slug={project.slug} activity={data.activity} />
           </div>
           <div className="pane divide-y divide-border px-6 *:py-6">
             <Block title="Progress"><TaskProgress counts={data.counts} /></Block>
@@ -115,31 +113,5 @@ function TaskLinks({ slug, tasks, empty }: { slug: string; tasks: Task[]; empty:
         </li>
       ))}
     </ul>
-  );
-}
-
-function RecentActivity({ slug, activity }: { slug: string; activity: Activity[] }) {
-  if (!activity.length) return null;
-  return (
-    <div className="pane px-7 py-6 md:px-10">
-      <Block title="Recent activity">
-        <ol>
-          {activity.map((event, i) => (
-            <li key={`${event.at}-${i}`} className="flex items-baseline gap-4 border-b border-border/70 py-2.5 text-sm last:border-b-0">
-              <span className="min-w-0 flex-1 break-words">
-                <Link
-                  to={event.taskId ? `/${slug}/tasks?task=${event.taskId}` : `/${slug}/journal/${event.date}`}
-                  className="mr-2 font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
-                >
-                  {event.taskId ?? formatShortDay(event.date!)}
-                </Link>
-                {event.text}
-              </span>
-              <span className="shrink-0 text-xs text-muted-foreground" title={formatDateTime(event.at)}>{actorLabel(event.actor)}, {timeAgo(event.at)}</span>
-            </li>
-          ))}
-        </ol>
-      </Block>
-    </div>
   );
 }

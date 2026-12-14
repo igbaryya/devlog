@@ -61,7 +61,17 @@ describe('projects', () => {
       recentlyDone: [{ id: 'DEV-002' }],
       counts: { 'in-progress': 1, done: 1, todo: 0 },
     });
-    expect(overview.activity[0]).toMatchObject({ text: 'Wrote in the journal', date: '2026-12-14', actor: 'you' });
+  });
+
+  it('lists what happened lately, newest first', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    expect(await get('/projects/devlog/activity')).toEqual([]);
+
+    await send('POST', '/projects/devlog/tasks', { title: 'Build the board' });
+    await send('PUT', '/projects/devlog/journal/2026-12-14', { content: '## Overview\n\nA good start.' });
+    const [first, second] = await get('/projects/devlog/activity');
+    expect(first).toMatchObject({ text: 'Wrote in the journal', date: '2026-12-14', taskId: null, actor: 'you' });
+    expect(second).toMatchObject({ taskId: 'DEV-001', date: null, actor: 'you' });
   });
 
   it('searches the journal and tasks, also by the project\'s own names', async () => {

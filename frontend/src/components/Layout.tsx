@@ -43,9 +43,9 @@ export function Layout() {
 
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={changeSidebar} className="shell h-dvh overflow-hidden">
-      <AppSidebar project={project} projects={projects} version={versions.project} onSearch={openSearch} onProjectCreated={refetch} />
+      <AppSidebar project={project} projects={projects} version={versions.project} onProjectCreated={refetch} />
       <main key={project.slug} className="min-w-0 flex-1">
-        <Outlet context={{ project, projects, version: versions.project, refetchProjects: refetch } satisfies ProjectContext} />
+        <Outlet context={{ project, projects, version: versions.project, refetchProjects: refetch, openSearch } satisfies ProjectContext} />
       </main>
       <SearchPalette key={`search:${project.slug}`} slug={project.slug} version={versions.project} open={searching} onClose={() => setSearching(false)} />
     </SidebarProvider>
