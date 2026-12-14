@@ -1,5 +1,7 @@
 import { X } from 'lucide-react';
+import { Glass } from 'glisse';
 import { useLinger } from '@/hooks/useLinger';
+import { iconButtonClass } from '@/lib/formClasses';
 import { dismissNotice, useNotice } from '@/lib/notice';
 
 const FADE_MS = 200;
@@ -11,15 +13,15 @@ export function NoticeBar() {
   return (
     <div
       role="status"
-      className={`pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 transition-[opacity,transform] duration-200 ${notice ? '' : 'translate-y-2 opacity-0'}`}
+      className={`pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 transition-transform duration-200 ${notice ? '' : 'translate-y-2'}`}
     >
       {shown && (
-        <div className="pointer-events-auto flex max-w-lg items-center gap-3 rounded-xl border border-border bg-card py-2.5 pr-2 pl-4 text-sm shadow-float">
+        <Glass className={`glass-panel pointer-events-auto flex max-w-lg items-center gap-3 rounded-3xl py-2 pr-2 pl-4.5 text-sm transition-opacity duration-200 ${notice ? '' : 'opacity-0'}`}>
           <span className={shown.tone === 'error' ? 'text-destructive' : ''}>{shown.text}</span>
-          <button type="button" onClick={dismissNotice} aria-label="Dismiss" className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+          <button type="button" onClick={dismissNotice} aria-label="Dismiss" className={`${iconButtonClass} rounded-full`}>
             <X size={14} />
           </button>
-        </div>
+        </Glass>
       )}
     </div>
   );

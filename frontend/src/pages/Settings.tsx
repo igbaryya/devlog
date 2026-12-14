@@ -1,15 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Button } from 'glisse';
 import { CopyButton } from '@/components/CopyButton';
 import { Modal } from '@/components/Modal';
-import { PageHeader } from '@/components/PageHeader';
+import { Page } from '@/components/Page';
 import { ProjectForm } from '@/components/ProjectForm';
 import { LoadError } from '@/components/Skeleton';
 import { useApi } from '@/hooks/useApi';
 import { useProject } from '@/hooks/useProject';
 import { useSubmit } from '@/hooks/useSubmit';
 import { api, type Settings as SettingsData } from '@/lib/api';
-import { buttonClass, inputClass } from '@/lib/formClasses';
+import { inputClass } from '@/lib/formClasses';
 import { notify } from '@/lib/notice';
 import { actorLabel } from '@/lib/tasks';
 import { formatLongDay, timeAgo } from '@/lib/time';
@@ -31,37 +32,38 @@ export function Settings() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl animate-rise space-y-10 p-6 md:p-10">
-      <PageHeader title="Settings" />
-      <Group title="Project" about="What the project is called and where its code lives.">
-        <ProjectForm project={project} onSaved={saved} />
-      </Group>
-      <Group title="Details" about="Set when the project was created.">
-        <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-y-3 text-sm [&>dt]:text-muted-foreground">
-          <dt>Slug</dt>
-          <dd className="font-mono">{project.slug}</dd>
-          <dt>Task IDs</dt>
-          <dd className="font-mono">{project.taskPrefix}-001</dd>
-          <dt>Created</dt>
-          <dd>{formatLongDay(project.created)}</dd>
-          <dt>Stored in</dt>
-          <dd className="font-mono break-all">{data && `${data.dataDir}/projects/${project.slug}`}</dd>
-        </dl>
-      </Group>
-      <Group title="Agents" about="Connected agents write the journal and keep the tasks current while they work in this project’s code folders.">
-        {error && <LoadError message={error} />}
-        {data && <Agents mcp={data.mcp} hasPaths={project.paths.length > 0} />}
-      </Group>
-      <Group title="Delete project" about="Takes the journal and tasks out of DevLog.">
-        <DeleteProject />
-      </Group>
-    </div>
+    <Page title="Settings" width="max-w-4xl">
+      <div className="space-y-5">
+        <Group title="Project" about="What the project is called and where its code lives.">
+          <ProjectForm project={project} onSaved={saved} />
+        </Group>
+        <Group title="Details" about="Set when the project was created.">
+          <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-y-3 text-sm [&>dt]:text-muted-foreground">
+            <dt>Slug</dt>
+            <dd className="font-mono">{project.slug}</dd>
+            <dt>Task IDs</dt>
+            <dd className="font-mono">{project.taskPrefix}-001</dd>
+            <dt>Created</dt>
+            <dd>{formatLongDay(project.created)}</dd>
+            <dt>Stored in</dt>
+            <dd className="font-mono break-all">{data && `${data.dataDir}/projects/${project.slug}`}</dd>
+          </dl>
+        </Group>
+        <Group title="Agents" about="Connected agents write the journal and keep the tasks current while they work in this project’s code folders.">
+          {error && <LoadError message={error} />}
+          {data && <Agents mcp={data.mcp} hasPaths={project.paths.length > 0} />}
+        </Group>
+        <Group title="Delete project" about="Takes the journal and tasks out of DevLog.">
+          <DeleteProject />
+        </Group>
+      </div>
+    </Page>
   );
 }
 
 function Group({ title, about, children }: { title: string; about: string; children: ReactNode }) {
   return (
-    <section className="grid gap-x-10 gap-y-5 border-t border-border pt-8 md:grid-cols-[14rem_minmax(0,1fr)]">
+    <section className="pane grid gap-x-10 gap-y-5 p-6 md:grid-cols-[13rem_minmax(0,1fr)] md:p-7">
       <div>
         <h2 className="font-medium">{title}</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{about}</p>
@@ -131,7 +133,7 @@ function DeleteProject() {
 
   return (
     <>
-      <button type="button" onClick={() => setAsking(true)} className={buttonClass.danger}>Delete {project.name}</button>
+      <Button size="md" destructive onClick={() => setAsking(true)}>Delete {project.name}</Button>
       <Modal open={asking} title={`Delete ${project.name}?`} onClose={() => setAsking(false)}>
         <form onSubmit={submit} className="space-y-4 text-sm">
           <p className="leading-relaxed text-muted-foreground">
@@ -141,8 +143,8 @@ function DeleteProject() {
           <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Project slug" className={`${inputClass} font-mono`} />
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setAsking(false)} className={buttonClass.ghost}>Cancel</button>
-            <button type="submit" disabled={saving || typed !== project.slug} className={buttonClass.danger}>Delete project</button>
+            <Button onClick={() => setAsking(false)}>Cancel</Button>
+            <Button type="submit" destructive loading={saving} disabled={typed !== project.slug}>Delete project</Button>
           </div>
         </form>
       </Modal>

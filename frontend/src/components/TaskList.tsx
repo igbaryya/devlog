@@ -18,7 +18,7 @@ export function TaskList({ tasks, actions, openId, onOpen }: Props) {
   useFlip(list);
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-card">
+    <div className="pane overflow-x-auto">
       <div ref={list} className="relative min-w-[46rem]">
         <div className={`${COLUMNS} border-b border-border py-2.5 text-xs font-medium text-muted-foreground`}>
           <span />

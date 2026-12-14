@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Columns3, List, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { Columns3, List, Plus, SlidersHorizontal } from 'lucide-react';
+import { Button, SearchField } from 'glisse';
 import { Menu, MenuItem } from '@/components/Menu';
 import { Modal } from '@/components/Modal';
-import { PageHeader } from '@/components/PageHeader';
+import { Page } from '@/components/Page';
 import { Segmented, type SegmentOption } from '@/components/Segmented';
 import { LoadError, TextSkeleton } from '@/components/Skeleton';
 import { TaskBoard } from '@/components/TaskBoard';
@@ -13,7 +14,6 @@ import { TaskList } from '@/components/TaskList';
 import { TaskPanel } from '@/components/TaskPanel';
 import { useProject } from '@/hooks/useProject';
 import { useTasks } from '@/hooks/useTasks';
-import { buttonClass, inputClass } from '@/lib/formClasses';
 import { filterTasks, NO_FILTER, PRIORITIES, priorityLabel, STATUSES, statusLabel, type TaskFilter } from '@/lib/tasks';
 
 type View = 'board' | 'list';
@@ -52,20 +52,23 @@ export function Tasks() {
 
   return (
     <>
-      <div className="space-y-6 p-6 pb-0 md:p-10 md:pb-0">
-        <PageHeader title="Tasks">
-          <Filters filter={filter} onChange={setFilter} withStatus={view === 'list'} />
-          <Segmented label="View" value={view} options={VIEWS} onChange={changeView} />
-          <button type="button" onClick={() => setCreating(true)} className={buttonClass.primary}><Plus size={15} /> New task</button>
-        </PageHeader>
-
+      <Page
+        title="Tasks"
+        actions={
+          <>
+            <Filters filter={filter} onChange={setFilter} withStatus={view === 'list'} />
+            <Segmented label="View" value={view} options={VIEWS} onChange={changeView} />
+            <Button size="md" variant="filled" icon={<Plus />} className="shrink-0" onClick={() => setCreating(true)}>New task</Button>
+          </>
+        }
+      >
         {error && <LoadError message={error} />}
         {loading ? <TextSkeleton /> : (
-          <div key={view} className="animate-rise pb-4">
+          <div key={view} className="animate-rise">
             {view === 'board' ? <TaskBoard {...viewProps} /> : <TaskList {...viewProps} />}
           </div>
         )}
-      </div>
+      </Page>
 
       <TaskPanel task={openTask} actions={actions} onClose={() => open(null)} />
       <Modal open={creating} title="New task" onClose={() => setCreating(false)}>
@@ -82,18 +85,8 @@ function Filters({ filter, onChange, withStatus }: { filter: TaskFilter; onChang
 
   return (
     <>
-      <label className="relative">
-        <Search size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="search"
-          aria-label="Search tasks"
-          placeholder="Search"
-          value={filter.search}
-          onChange={(e) => onChange({ ...filter, search: e.target.value })}
-          className={`${inputClass} h-9 w-44 pl-8.5 transition-[width] focus:w-60`}
-        />
-      </label>
-      <Menu label="Filter" className={`${buttonClass.quiet} ${active ? 'border-primary/40 text-primary' : ''}`} trigger={<><SlidersHorizontal size={14} /> {active || 'Filter'}</>}>
+      <SearchField size="md" className="min-w-40" aria-label="Search tasks" value={filter.search} onValueChange={(search) => onChange({ ...filter, search })} />
+      <Menu label="Filter" trigger={<Button size="md" icon={<SlidersHorizontal />} tint={active ? 'var(--color-primary)' : undefined}>{active || 'Filter'}</Button>}>
         <p className="px-2.5 pt-1.5 pb-1 text-xs text-muted-foreground">Priority</p>
         {PRIORITIES.map(({ value, label }) => (
           <MenuItem key={value} keepOpen icon={<PriorityIcon priority={value} />} selected={filter.priority === value} onSelect={() => toggle('priority', value)}>{label}</MenuItem>

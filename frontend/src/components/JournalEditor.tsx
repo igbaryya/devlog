@@ -1,9 +1,9 @@
 import { useDeferredValue } from 'react';
 import { AlertCircle, Check, Loader2 } from 'lucide-react';
+import { Button } from 'glisse';
 import { Markdown } from '@/components/Markdown';
 import { useJournalDraft } from '@/hooks/useJournalDraft';
 import type { DraftState } from '@/lib/draft';
-import { buttonClass } from '@/lib/formClasses';
 import { BLANK_ENTRY } from '@/lib/journal';
 
 type Props = { slug: string; date: string; stored: string | null; onDone: () => void };
@@ -25,8 +25,8 @@ export function JournalEditor({ slug, date, stored, onDone }: Props) {
       <div className="mb-4 flex items-center justify-between gap-4">
         <SaveStatus status={status} error={error} />
         <div className="flex gap-2">
-          <button type="button" onClick={() => flush()} disabled={status === 'saved' || status === 'saving'} className={buttonClass.quiet}>Save</button>
-          <button type="button" onClick={() => flush().then(onDone)} className={buttonClass.primary}>Done</button>
+          <Button size="md" onClick={() => flush()} disabled={status === 'saved' || status === 'saving'}>Save</Button>
+          <Button size="md" variant="filled" onClick={() => flush().then(onDone)}>Done</Button>
         </div>
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
@@ -36,9 +36,9 @@ export function JournalEditor({ slug, date, stored, onDone }: Props) {
           onChange={(e) => edit(e.target.value)}
           aria-label="Journal entry, in Markdown"
           spellCheck
-          className="field-sizing-content min-h-[60dvh] w-full resize-none rounded-2xl border border-input bg-card p-6 font-serif text-[1.0625rem] leading-[1.7] transition-shadow focus:border-primary/60 focus:ring-3 focus:ring-primary/10 focus:outline-none md:p-8"
+          className="field-sizing-content min-h-[60dvh] w-full resize-none rounded-[1.25rem] border border-input bg-card p-6 font-serif text-[1.0625rem] leading-[1.7] transition-shadow focus:border-primary/60 focus:ring-3 focus:ring-primary/10 focus:outline-none md:p-8"
         />
-        <div aria-label="Preview" className="hidden p-6 lg:block md:p-8">
+        <div aria-label="Preview" className="pane hidden p-6 lg:block md:p-8">
           <Markdown variant="page">{preview}</Markdown>
         </div>
       </div>

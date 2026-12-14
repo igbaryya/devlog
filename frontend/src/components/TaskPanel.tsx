@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Trash2, X } from 'lucide-react';
+import { Button, Glass } from 'glisse';
 import { Markdown } from '@/components/Markdown';
 import { Modal } from '@/components/Modal';
 import { SubtaskList } from '@/components/SubtaskList';
@@ -11,13 +12,13 @@ import { useLinger } from '@/hooks/useLinger';
 import { useProject } from '@/hooks/useProject';
 import type { TaskActions } from '@/hooks/useTasks';
 import { api, type Task } from '@/lib/api';
-import { buttonClass, iconButtonClass, inputClass } from '@/lib/formClasses';
+import { iconButtonClass, inputClass } from '@/lib/formClasses';
 import { actorLabel, doneSubtasks } from '@/lib/tasks';
 import { formatDateTime, formatShortDay, timeAgo } from '@/lib/time';
 
 const SLIDE_MS = 260;
 
-/** The open task, sliding in over the right edge. The board behind it stays usable: clicking another card switches to it. */
+/** The open task, on a sheet of glass that slides in over the right edge. The board behind it stays usable: clicking another card switches to it. */
 export function TaskPanel({ task, actions, onClose }: { task: Task | null; actions: TaskActions; onClose: () => void }) {
   const shown = useLinger(task, SLIDE_MS);
   useEscape(onClose);
@@ -26,9 +27,13 @@ export function TaskPanel({ task, actions, onClose }: { task: Task | null; actio
     <aside
       aria-label="Task details"
       inert={!task}
-      className={`fixed inset-y-0 right-0 z-30 w-full max-w-md border-l border-border bg-card shadow-float transition-[translate,visibility] duration-[260ms] ease-settle ${task ? '' : 'invisible translate-x-full shadow-none'}`}
+      className={`fixed inset-y-2 right-2 z-30 w-[min(28rem,calc(100%-1rem))] transition-[translate,visibility] duration-[260ms] ease-settle ${task ? '' : 'invisible translate-x-[calc(100%+0.5rem)]'}`}
     >
-      {shown && <TaskDetails key={shown.id} task={shown} actions={actions} onClose={onClose} />}
+      {shown && (
+        <Glass className="glass-panel h-full rounded-[1.375rem]">
+          <TaskDetails key={shown.id} task={shown} actions={actions} onClose={onClose} />
+        </Glass>
+      )}
     </aside>
   );
 }
@@ -194,8 +199,8 @@ function DeleteTask({ task, onDelete }: { task: Task; onDelete: () => void }) {
           “{task.title}”{task.subtasks.length > 0 && ' and its subtasks'} will be removed from the list. Its history stays, and {task.id} won’t be used again.
         </p>
         <div className="mt-6 flex justify-end gap-2">
-          <button type="button" onClick={() => setAsking(false)} className={buttonClass.ghost}>Cancel</button>
-          <button type="button" onClick={() => { setAsking(false); onDelete(); }} className={buttonClass.danger}>Delete task</button>
+          <Button onClick={() => setAsking(false)}>Cancel</Button>
+          <Button destructive onClick={() => { setAsking(false); onDelete(); }}>Delete task</Button>
         </div>
       </Modal>
     </>

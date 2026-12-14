@@ -22,7 +22,7 @@ export function TaskBoard({ tasks, actions, openId, onOpen }: Props) {
   useFlip(board);
 
   return (
-    <div className="-mx-6 overflow-x-auto px-6 pb-6 md:-mx-10 md:px-10">
+    <div className="page-bleed overflow-x-auto pb-4">
       <div ref={board} className="relative grid min-w-[87.75rem] grid-cols-6 items-start gap-3">
         {STATUSES.map(({ value, label }) => (
           <Column
@@ -65,7 +65,7 @@ function Column({ status, label, tasks, drag, dropProps, cardProps, openId, onOp
     <section
       {...dropProps}
       aria-label={label}
-      className={`relative flex min-h-[calc(100dvh-13rem)] flex-col gap-2 rounded-2xl p-2 transition-colors duration-200 ${isTarget ? 'bg-primary/7' : 'bg-muted/55'}`}
+      className={`relative flex min-h-[calc(100dvh-var(--page-bar)-4rem)] flex-col gap-2 rounded-[1.25rem] border p-2 transition-colors duration-200 ${isTarget ? 'border-primary/25 bg-primary/10' : 'border-border/60 bg-pane/50'}`}
     >
       <h2 className="flex items-center gap-2 px-2 pt-1.5 pb-1 text-sm font-medium">
         <StatusIcon status={status} /> {label}
@@ -97,7 +97,7 @@ function TaskCard({ task, dragging, open, onOpen, dragProps }: { task: Task; dra
       aria-label={`${task.id}: ${task.title}`}
       onClick={onOpen}
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-      className={`relative animate-settle rounded-xl border bg-card p-3 shadow-card transition-[box-shadow,border-color] duration-200 hover:shadow-lift ${dragging ? 'hidden' : ''} ${open ? 'border-primary/50' : 'border-border/70'}`}
+      className={`relative animate-settle rounded-[0.875rem] border bg-card p-3 shadow-card transition-[box-shadow,border-color] duration-200 hover:shadow-lift ${dragging ? 'hidden' : ''} ${open ? 'border-primary/50' : 'border-border/70'}`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] text-muted-foreground">{task.id}</span>

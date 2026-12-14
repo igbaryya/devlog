@@ -8,7 +8,7 @@ Runs locally only. Both servers bind to `127.0.0.1`, and there is no login.
 | Part | Stack | Port |
 |---|---|---|
 | Backend | Fastify 5 + TypeScript, zod, MCP SDK | 4200 |
-| Frontend | React 19 + Vite 8 + Tailwind 4 | 5193 (proxies `/api` to the backend) |
+| Frontend | React 19 + Vite 8 + Tailwind 4 + Glisse (glass) | 5193 (proxies `/api` to the backend) |
 
 ## Setup
 

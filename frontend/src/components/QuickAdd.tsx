@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
+import { inputClass } from '@/lib/formClasses';
 
 /** "+ Add …" that turns into a field. Enter adds and stays open for the next one; Escape or leaving it empty closes it. */
 export function QuickAdd({ label, placeholder, onAdd }: { label: string; placeholder: string; onAdd: (title: string) => Promise<boolean> }) {
@@ -32,7 +33,7 @@ export function QuickAdd({ label, placeholder, onAdd }: { label: string; placeho
       placeholder={placeholder}
       aria-label={label}
       maxLength={300}
-      className="w-full animate-fade rounded-lg border border-input bg-card px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/15"
+      className={`${inputClass} animate-fade`}
     />
   );
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { buttonClass } from '@/lib/formClasses';
+import { Button } from 'glisse';
 
 export function FormField({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -16,8 +16,8 @@ export function FormActions({ saving, error, submitLabel, onCancel }: { saving: 
     <div className="space-y-3 pt-1">
       {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
-        {onCancel && <button type="button" onClick={onCancel} className={buttonClass.ghost}>Cancel</button>}
-        <button type="submit" disabled={saving} className={buttonClass.primary}>{saving ? 'Saving…' : submitLabel}</button>
+        {onCancel && <Button size="md" onClick={onCancel}>Cancel</Button>}
+        <Button type="submit" size="md" variant="filled" loading={saving}>{submitLabel}</Button>
       </div>
     </div>
   );

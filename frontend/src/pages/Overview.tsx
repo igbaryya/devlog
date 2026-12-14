@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { Byline } from '@/components/Byline';
 import { Markdown } from '@/components/Markdown';
+import { Page } from '@/components/Page';
 import { LoadError, TextSkeleton } from '@/components/Skeleton';
 import { StatusIcon } from '@/components/TaskIcons';
 import { DueDate, SubtaskCount } from '@/components/TaskMeta';
@@ -19,21 +20,17 @@ export function Overview() {
   const { data, error } = useApi(() => api.projects.overview(project.slug), `overview:${version}`);
 
   return (
-    <div className="mx-auto max-w-6xl animate-rise space-y-10 p-6 md:p-10">
-      <title>{project.name}</title>
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight">{project.name}</h1>
-        {project.description && <p className="mt-2 max-w-2xl leading-relaxed whitespace-pre-line text-muted-foreground">{project.description}</p>}
-      </header>
+    <Page title={project.name} width="max-w-6xl">
+      {project.description && <p className="mb-7 max-w-2xl leading-relaxed whitespace-pre-line text-muted-foreground">{project.description}</p>}
       {error && <LoadError message={error} />}
       {!data && !error && <TextSkeleton lines={8} />}
       {data && (
-        <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="space-y-10">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="space-y-5">
             <LatestEntry slug={project.slug} entry={data.latestEntry} />
             <RecentActivity slug={project.slug} activity={data.activity} />
           </div>
-          <div className="space-y-10">
+          <div className="pane divide-y divide-border px-6 *:py-6">
             <Block title="Progress"><TaskProgress counts={data.counts} /></Block>
             <Block title="Active" link={{ to: `/${project.slug}/tasks`, label: 'All tasks' }}>
               <TaskLinks slug={project.slug} tasks={data.active} empty="Nothing in progress right now." />
@@ -44,7 +41,7 @@ export function Overview() {
           </div>
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -64,7 +61,7 @@ function Block({ title, link, children }: { title: string; link?: { to: string; 
 function LatestEntry({ slug, entry }: { slug: string; entry: JournalEntry | null }) {
   if (!entry) {
     return (
-      <section className="rounded-2xl border border-dashed border-input px-8 py-12">
+      <section className="pane border-dashed px-8 py-12">
         <p className="font-serif text-xl">The journal starts with your first day of work</p>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
           Connect your coding agent in <Link to={`/${slug}/settings`} className="text-primary hover:underline">Settings</Link> and it writes the entry for you,
@@ -75,7 +72,7 @@ function LatestEntry({ slug, entry }: { slug: string; entry: JournalEntry | null
   }
   const next = sectionOf(entry.content, 'Next Steps');
   return (
-    <section className="rounded-2xl border border-border bg-card px-7 py-8 shadow-card md:px-10">
+    <section className="pane px-7 py-8 md:px-10">
       <p className="text-sm text-muted-foreground">{dayName(entry.date)}</p>
       <h2 className="mt-1 mb-5 font-serif text-3xl leading-none font-semibold tracking-tight">{formatLongDay(entry.date)}</h2>
       <Markdown variant="page">{sectionOf(entry.content, 'Overview') ?? withoutEmptySections(entry.content)}</Markdown>
@@ -120,23 +117,25 @@ function TaskLinks({ slug, tasks, empty }: { slug: string; tasks: Task[]; empty:
 function RecentActivity({ slug, activity }: { slug: string; activity: Activity[] }) {
   if (!activity.length) return null;
   return (
-    <Block title="Recent activity">
-      <ol>
-        {activity.map((event, i) => (
-          <li key={`${event.at}-${i}`} className="flex items-baseline gap-4 border-b border-border/70 py-2.5 text-sm last:border-b-0">
-            <span className="min-w-0 flex-1 break-words">
-              <Link
-                to={event.taskId ? `/${slug}/tasks?task=${event.taskId}` : `/${slug}/journal/${event.date}`}
-                className="mr-2 font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
-              >
-                {event.taskId ?? formatShortDay(event.date!)}
-              </Link>
-              {event.text}
-            </span>
-            <span className="shrink-0 text-xs text-muted-foreground" title={formatDateTime(event.at)}>{actorLabel(event.actor)}, {timeAgo(event.at)}</span>
-          </li>
-        ))}
-      </ol>
-    </Block>
+    <div className="pane px-7 py-6 md:px-10">
+      <Block title="Recent activity">
+        <ol>
+          {activity.map((event, i) => (
+            <li key={`${event.at}-${i}`} className="flex items-baseline gap-4 border-b border-border/70 py-2.5 text-sm last:border-b-0">
+              <span className="min-w-0 flex-1 break-words">
+                <Link
+                  to={event.taskId ? `/${slug}/tasks?task=${event.taskId}` : `/${slug}/journal/${event.date}`}
+                  className="mr-2 font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
+                >
+                  {event.taskId ?? formatShortDay(event.date!)}
+                </Link>
+                {event.text}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground" title={formatDateTime(event.at)}>{actorLabel(event.actor)}, {timeAgo(event.at)}</span>
+            </li>
+          ))}
+        </ol>
+      </Block>
+    </div>
   );
 }

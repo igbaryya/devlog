@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { Backdrop } from '@/components/Backdrop';
 import { Layout } from '@/components/Layout';
 import { NoticeBar } from '@/components/NoticeBar';
 import { Journal } from '@/pages/Journal';
@@ -10,6 +11,7 @@ import { Tasks } from '@/pages/Tasks';
 export default function App() {
   return (
     <BrowserRouter>
+      <Backdrop />
       <Routes>
         <Route path="/" element={<Start />} />
         <Route path="/:slug" element={<Layout />}>

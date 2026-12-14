@@ -1,4 +1,5 @@
 import { Navigate, useNavigate } from 'react-router-dom';
+import { Glass } from 'glisse';
 import { Logo } from '@/components/Logo';
 import { ProjectForm } from '@/components/ProjectForm';
 import { LoadError } from '@/components/Skeleton';
@@ -24,7 +25,9 @@ export function Start() {
       <p className="mt-4 mb-10 leading-relaxed text-muted-foreground">
         Your coding agent writes one journal entry a day and keeps the tasks current. Start with the project you’re working on.
       </p>
-      <ProjectForm onSaved={(project) => navigate(`/${project.slug}`)} />
+      <Glass className="glass-panel rounded-[1.375rem] p-6 md:p-8">
+        <ProjectForm onSaved={(project) => navigate(`/${project.slug}`)} />
+      </Glass>
     </main>
   );
 }

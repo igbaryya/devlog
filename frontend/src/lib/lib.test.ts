@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '@/lib/api';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
 import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
+import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
 import { actorLabel, filterTasks, moveTask, NO_FILTER, tasksIn } from '@/lib/tasks';
 
@@ -59,5 +60,27 @@ describe('calendar', () => {
 describe('slugify', () => {
   it.each([['My App 2', 'my-app-2'], ['  Café — Über  ', 'cafe-uber'], ['مشروع', '']])('%s → "%s"', (name, slug) => {
     expect(slugify(name)).toBe(slug);
+  });
+});
+
+describe('marbling', () => {
+  /** Shoelace formula over the points of a path. */
+  const areaOf = (path: string) => {
+    const points = path.slice(1, -1).split('L').map((pair) => pair.split(' ').map(Number));
+    return Math.abs(points.reduce((sum, [x, y], i) => {
+      const [nextX, nextY] = points[(i + 1) % points.length];
+      return sum + x * nextY - nextX * y;
+    }, 0)) / 2;
+  };
+
+  it('keeps the area of every drop, however far the later ones push it', () => {
+    const radii = [80, 50, 120];
+    const rings = marble([[0, 0]], radii);
+    expect(rings.map((ring) => ring.inked)).toEqual([true, false, true]);
+    rings.forEach((ring, i) => {
+      // An outline holds its own drop and all that landed inside it since.
+      const held = radii.slice(i).reduce((sum, radius) => sum + Math.PI * radius ** 2, 0);
+      expect(areaOf(ring.path) / held).toBeCloseTo(1, 2);
+    });
   });
 });

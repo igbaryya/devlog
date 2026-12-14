@@ -1,36 +1,35 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { SegmentedControl } from 'glisse';
 
 export type SegmentOption<T extends string> = { value: T; label: string; icon?: ReactNode; iconOnly?: boolean };
 
-/** A one-choice control as pills in a track. */
+/** Glisse gives every option the same width, meant for words. */
+const ICON_WIDTH = { '--lg-tab-width': '2.5rem' } as CSSProperties;
+
+/** A one-choice control: a glass thumb over the chosen option, which can also be dragged. */
 export function Segmented<T extends string>({ label, value, options, onChange }: {
   label: string;
   value: T;
   options: SegmentOption<T>[];
   onChange: (value: T) => void;
 }) {
+  const items = options.map((option) => ({
+    value: option.value,
+    label: (
+      <span className="flex items-center justify-center gap-1.5" title={option.iconOnly ? option.label : undefined}>
+        {option.icon}
+        <span className={option.iconOnly ? 'sr-only' : ''}>{option.label}</span>
+      </span>
+    ),
+  }));
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5">
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            aria-label={option.label}
-            title={option.iconOnly ? option.label : undefined}
-            onClick={() => onChange(option.value)}
-            className={`flex h-8 items-center gap-1.5 rounded-md text-sm transition-[background-color,color,box-shadow] duration-200 ${option.iconOnly ? 'px-2' : 'px-3'} ${
-              active ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {option.icon}
-            {!option.iconOnly && option.label}
-          </button>
-        );
-      })}
-    </div>
+    <SegmentedControl
+      aria-label={label}
+      size="md"
+      value={value}
+      items={items}
+      onValueChange={(next) => onChange(next as T)}
+      style={options.every((option) => option.iconOnly) ? ICON_WIDTH : undefined}
+    />
   );
 }

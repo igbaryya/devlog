@@ -1,14 +1,14 @@
-import { useId, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { cloneElement, useId, useRef, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
+import { Glass } from 'glisse';
 
 /**
- * A button that opens a list under itself. It is a native popover: the browser closes it on Escape or a click elsewhere,
- * gives focus back to the button, and keeps it above everything, side panel and dialogs included.
+ * Makes `trigger` open a list of glass under itself. It is a native popover: the browser closes it on Escape or a click
+ * elsewhere, gives focus back to the button, and keeps it above everything, side panel and dialogs included.
  */
-export function Menu({ label, trigger, className, children }: {
+export function Menu({ label, trigger, children }: {
   label: string;
-  trigger: ReactNode;
-  className: string;
+  trigger: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>;
   children: ReactNode;
 }) {
   const id = useId();
@@ -26,9 +26,14 @@ export function Menu({ label, trigger, className, children }: {
 
   return (
     <>
-      <button type="button" aria-label={label} title={label} popoverTarget={id} className={className} style={{ anchorName: anchor } as CSSProperties} onClick={(e) => e.stopPropagation()}>
-        {trigger}
-      </button>
+      {cloneElement(trigger, {
+        type: 'button',
+        'aria-label': label,
+        title: label,
+        popoverTarget: id,
+        style: { anchorName: anchor } as CSSProperties,
+        onClick: (e) => e.stopPropagation(),
+      })}
       <div
         ref={list}
         id={id}
@@ -39,9 +44,11 @@ export function Menu({ label, trigger, className, children }: {
         onKeyDown={moveFocus}
         onClick={(e) => e.stopPropagation()}
         style={{ positionAnchor: anchor } as CSSProperties}
-        className="popover max-h-[min(30rem,80dvh)] min-w-44 overflow-y-auto rounded-xl border border-border bg-card p-1 text-foreground shadow-float"
+        className="popover text-foreground"
       >
-        {children}
+        <Glass className="glass-panel min-w-44 rounded-2xl">
+          <div className="max-h-[min(30rem,80dvh)] overflow-y-auto p-1.5">{children}</div>
+        </Glass>
       </div>
     </>
   );
@@ -66,7 +73,7 @@ export function MenuItem({ icon, selected, keepOpen, onSelect, children }: {
       role="menuitemradio"
       aria-checked={!!selected}
       onClick={select}
-      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+      className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
     >
       {icon}
       <span className="min-w-0 flex-1 truncate">{children}</span>

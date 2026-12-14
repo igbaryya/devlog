@@ -1,18 +1,28 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-/* DevLog — ink on cool paper. Light tokens here; the dark theme below overrides the same names.
-   src/lib/theme.ts sets data-theme on <html>. */
+/* DevLog — ink on cool paper, under glass. Light tokens here; the dark theme below overrides the same names.
+   src/lib/theme.ts sets data-theme on <html>, which Glisse's own colours follow too. */
 @theme {
-  --color-background: #f5f7f9;
-  --color-foreground: #1c2533;
+  --color-background: #f1f4f8;
+  --color-ink: #dbe4f2;
+  --color-foreground: #1a2333;
   --color-card: #ffffff;
-  --color-muted: #e9edf2;
-  --color-muted-foreground: #5d6a7c;
-  --color-border: #dfe4eb;
-  --color-input: #cfd6e0;
-  --color-primary: #2f4f86;
+  /* Paper that lets a little of the marbling through. */
+  --color-pane: rgb(255 255 255 / 0.74);
+  --color-muted: rgb(47 79 134 / 0.08);
+  --color-muted-foreground: #556275;
+  --color-border: rgb(28 45 78 / 0.11);
+  --color-input: #c6d0de;
+  --color-primary: #2c4f8f;
   --color-primary-foreground: #ffffff;
+  --color-sidebar: rgb(236 241 249 / 0.52);
+  --color-glass: rgb(250 252 255 / 0.66);
+  --color-glass-panel: rgb(248 251 255 / 0.8);
+  --color-dialog: rgb(246 249 254 / 0.92);
+  /* Buttons filled with a colour have white labels in both themes. */
+  --color-fill: #2c4f8f;
+  --color-destructive-fill: #b83d35;
   --color-destructive: #b0413a;
   --color-success: #2b7a58;
   --color-warning: #8f6112;
@@ -55,15 +65,23 @@ html {
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-background: #11151c;
-  --color-foreground: #dfe5ee;
-  --color-card: #181d26;
-  --color-muted: #222934;
-  --color-muted-foreground: #93a0b3;
-  --color-border: #28303d;
-  --color-input: #364152;
+  --color-background: #0d1118;
+  --color-ink: #17202f;
+  --color-foreground: #e1e7f0;
+  --color-card: #1a202b;
+  --color-pane: rgb(26 33 45 / 0.7);
+  --color-muted: rgb(154 183 238 / 0.1);
+  --color-muted-foreground: #98a5b8;
+  --color-border: rgb(190 210 245 / 0.11);
+  --color-input: #384459;
   --color-primary: #9ab7ee;
   --color-primary-foreground: #121822;
+  --color-sidebar: rgb(22 29 42 / 0.55);
+  --color-glass: rgb(30 38 52 / 0.66);
+  --color-glass-panel: rgb(24 31 43 / 0.8);
+  --color-dialog: rgb(27 34 47 / 0.9);
+  --color-fill: #4069b4;
+  --color-destructive-fill: #b84a42;
   --color-destructive: #ea8c84;
   --color-success: #6cc39c;
   --color-warning: #dcae5d;
@@ -121,6 +139,69 @@ html {
   --tw-prose-td-borders: var(--color-border);
 }
 
+/* Glisse's glass, in DevLog's colours. Outside any layer, because Glisse's own rules are too. */
+:root {
+  --lg-foreground: var(--color-foreground);
+  --lg-fill: var(--color-fill);
+  --lg-destructive: var(--color-destructive-fill);
+  --lg-glass: var(--color-glass);
+  --lg-sidebar-glass: var(--color-sidebar);
+  --lg-sidebar-selection: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  /* Not documented by Glisse, which falls back to its own colours without them: the sidebar's icons, a dialog's glass,
+     and what dims the page behind it. */
+  --lg-sidebar-icon: var(--color-primary);
+  --lg-surface: var(--color-dialog);
+  --lg-scrim: rgb(13 22 42 / 0.28);
+}
+
+/* Glisse's icon size is for its tallest button. */
+.lg-button[data-size="md"] > svg,
+.lg-sheet-close > svg {
+  width: 1rem;
+  height: 1rem;
+}
+.lg-button {
+  white-space: nowrap;
+}
+
+/* A dialog's title: Glisse's is smaller than the field labels under it. */
+.lg-modal-card .lg-modal-bar .lg-sheet-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+}
+
+/* Glass that holds text over a page that moves: frosted far enough to read on. */
+.glass-panel.lg-glass {
+  --lg-glass: var(--color-glass-panel);
+  --lg-blur: 28px;
+  box-shadow: var(--shadow-float);
+}
+
+/*
+ * A project's window. The page fills all of it and runs on under the floating sidebar, so what scrolls sideways passes
+ * behind the glass; `--page-start` is how far in a page begins to stay clear of it.
+ */
+.shell {
+  --lg-sidebar-width: 15.5rem;
+  --lg-sidebar-width-icon: 3.375rem;
+  --sidebar-room: calc(var(--lg-sidebar-width) + 0.5rem);
+  --gutter: 2.5rem;
+  --page-start: calc(var(--sidebar-room) + var(--gutter));
+  --page-bar: 4.5rem;
+}
+.shell[data-state="collapsed"] {
+  --sidebar-room: calc(var(--lg-sidebar-width-icon) + 0.5rem);
+}
+/* Narrower than this, Glisse lays the sidebar over the page instead of beside it. */
+@media (width < 768px) {
+  .shell,
+  .shell[data-state="collapsed"] {
+    --sidebar-room: 0rem;
+    --gutter: 1.25rem;
+  }
+}
+
 /* Set for one frame while the theme changes (src/lib/theme.ts). */
 .theme-switching *,
 .theme-switching *::before,
@@ -129,48 +210,35 @@ html {
 }
 
 @layer components {
-  /* Menus and dialogs live in the browser's top layer, so they animate in from @starting-style and out with allow-discrete. */
+  /* Menus live in the browser's top layer, so they animate in from @starting-style and out with allow-discrete.
+     The glass fades itself: inside a parent that is fading, it has no page behind it to frost. */
   .popover {
     margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: visible;
     inset: auto;
     top: calc(anchor(bottom) + 6px);
     left: anchor(left);
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    transform: translateY(-6px) scale(0.97);
+    transition: transform 160ms var(--ease-settle), display 160ms allow-discrete, overlay 160ms allow-discrete;
+  }
+  .popover > * {
     opacity: 0;
-    transform: translateY(-4px);
-    transition: opacity 140ms ease-out, transform 140ms var(--ease-settle), display 140ms allow-discrete, overlay 140ms allow-discrete;
+    transition: opacity 160ms ease-out;
   }
   .popover:popover-open {
-    opacity: 1;
     transform: none;
     @starting-style {
-      opacity: 0;
-      transform: translateY(-4px);
+      transform: translateY(-6px) scale(0.97);
     }
   }
-
-  .dialog {
-    margin: 12vh auto auto;
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-    transition: opacity 200ms ease-out, transform 200ms var(--ease-settle), display 200ms allow-discrete, overlay 200ms allow-discrete;
-  }
-  .dialog[open] {
+  .popover:popover-open > * {
     opacity: 1;
-    transform: none;
     @starting-style {
       opacity: 0;
-      transform: translateY(10px) scale(0.985);
-    }
-  }
-  .dialog::backdrop {
-    background-color: rgb(17 21 28 / 0);
-    transition: background-color 200ms ease-out, display 200ms allow-discrete, overlay 200ms allow-discrete;
-  }
-  .dialog[open]::backdrop {
-    background-color: rgb(17 21 28 / 0.35);
-    @starting-style {
-      background-color: rgb(17 21 28 / 0);
     }
   }
 
@@ -189,6 +257,27 @@ html {
     min-height: 0;
     overflow: hidden;
   }
+}
+
+/* Between the sidebar and the window's edge. */
+@utility page-gutters {
+  padding-inline: var(--page-start) var(--gutter);
+  transition: padding 400ms var(--ease-settle);
+}
+
+/* Inside `page-gutters`, but as wide as the window: for what scrolls sideways. */
+@utility page-bleed {
+  margin-inline: calc(-1 * var(--page-start)) calc(-1 * var(--gutter));
+  padding-inline: var(--page-start) var(--gutter);
+  scroll-padding-inline: var(--page-start) var(--gutter);
+  transition: margin 400ms var(--ease-settle), padding 400ms var(--ease-settle);
+}
+
+@utility pane {
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+  background-color: var(--color-pane);
+  box-shadow: var(--shadow-card);
 }
 
 @media (prefers-reduced-motion: reduce) {
