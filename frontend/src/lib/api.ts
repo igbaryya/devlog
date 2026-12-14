@@ -10,6 +10,8 @@ export type Project = {
   created: string;
   /** Folders whose agents keep this project up to date. */
   paths: string[];
+  /** Names that mean the same here, such as [Jenkins, build server]. Search finds each by the others. */
+  words: string[][];
   taskPrefix: string;
 };
 
@@ -67,6 +69,35 @@ export type Overview = {
   activity: Activity[];
 };
 
+export type SearchKind = 'journal' | 'task';
+
+/** A piece of a passage; `hit` is what the search found. */
+export type TextPiece = { text: string; hit: boolean };
+
+export type SearchResult = {
+  kind: SearchKind;
+  /** The date of a day, the ID of a task. */
+  id: string;
+  date: string;
+  task: Pick<Task, 'title' | 'status' | 'priority'> | null;
+  passages: { section: string | null; pieces: TextPiece[] }[];
+  /** Passages that match as well but aren't included. */
+  more: number;
+  /** Searched words it doesn't have, when nothing has them all. */
+  missing: string[];
+};
+
+/** `typed` is the part of the search that named it. */
+export type SearchPeriod = { from: string; to: string; typed: string };
+
+export type SearchResults = {
+  results: SearchResult[];
+  counts: Record<SearchKind, number>;
+  period: SearchPeriod | null;
+  corrected: { typed: string; used: string }[];
+  related: { typed: string; found: string[] }[];
+};
+
 export type McpSession = {
   id: string;
   client: { name: string; version: string } | null;
@@ -103,6 +134,8 @@ export const api = {
     list: () => request<Project[]>('/projects'),
     create: (body: ProjectInput) => request<Project>('/projects', json('POST', body)),
     update: (slug: string, body: Partial<Omit<ProjectInput, 'slug'>>) => request<Project>(`/projects/${slug}`, json('PATCH', body)),
+    /** `baseWords` is what the edit started from, so names an agent added meanwhile stay. */
+    saveWords: (slug: string, body: { words: string[][]; baseWords: string[][] }) => request<Project>(`/projects/${slug}/words`, json('PUT', body)),
     remove: (slug: string) => request<{ movedTo: string }>(`/projects/${slug}`, { method: 'DELETE' }),
     overview: (slug: string) => request<Overview>(`/projects/${slug}/overview`),
   },
@@ -126,6 +159,7 @@ export const api = {
     update: (slug: string, taskId: string, id: string, body: SubtaskPatch) => request<Task>(subtasksPath(slug, taskId, id), json('PATCH', body)),
     remove: (slug: string, taskId: string, id: string) => request<Task>(subtasksPath(slug, taskId, id), { method: 'DELETE' }),
   },
+  search: (slug: string, q: string, kind?: SearchKind) => request<SearchResults>(`/projects/${slug}/search?${new URLSearchParams({ q, ...(kind && { kind }) })}`),
   settings: () => request<Settings>('/settings'),
   eventsUrl: `${BASE_URL}/events`,
 };

@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Outlet, useParams } from 'react-router-dom';
 import { SidebarProvider } from 'glisse';
 import { AppSidebar } from '@/components/AppSidebar';
+import { SearchPalette } from '@/components/SearchPalette';
 import { LoadError } from '@/components/Skeleton';
 import { useApi } from '@/hooks/useApi';
 import type { ProjectContext } from '@/hooks/useProject';
 import { useProjectEvents } from '@/hooks/useProjectEvents';
+import { useSearchShortcut } from '@/hooks/useSearchShortcut';
 import { api } from '@/lib/api';
 import { rememberProject } from '@/lib/projects';
 
@@ -21,7 +23,10 @@ export function Layout() {
   const versions = useProjectEvents(slug);
   const { data: projects, error, loading, refetch } = useApi(api.projects.list, `projects:${versions.all}`);
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
+  const [searching, setSearching] = useState(false);
   const project = projects?.find((p) => p.slug === slug);
+  const openSearch = useCallback(() => setSearching(true), []);
+  useSearchShortcut(openSearch);
 
   useEffect(() => {
     if (project) rememberProject(project.slug);
@@ -38,10 +43,11 @@ export function Layout() {
 
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={changeSidebar} className="shell h-dvh overflow-hidden">
-      <AppSidebar project={project} projects={projects} version={versions.project} onProjectCreated={refetch} />
+      <AppSidebar project={project} projects={projects} version={versions.project} onSearch={openSearch} onProjectCreated={refetch} />
       <main key={project.slug} className="min-w-0 flex-1">
         <Outlet context={{ project, projects, version: versions.project, refetchProjects: refetch } satisfies ProjectContext} />
       </main>
+      <SearchPalette key={`search:${project.slug}`} slug={project.slug} version={versions.project} open={searching} onClose={() => setSearching(false)} />
     </SidebarProvider>
   );
 }

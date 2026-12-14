@@ -26,6 +26,8 @@
   --color-destructive: #b0413a;
   --color-success: #2b7a58;
   --color-warning: #8f6112;
+  /* A marker pen, over what a search found. */
+  --color-mark: rgb(240 184 62 / 0.38);
 
   --color-status-backlog: #7d899a;
   --color-status-todo: #5878aa;
@@ -85,6 +87,7 @@ html {
   --color-destructive: #ea8c84;
   --color-success: #6cc39c;
   --color-warning: #dcae5d;
+  --color-mark: rgb(226 168 60 / 0.34);
 
   --color-status-backlog: #8793a5;
   --color-status-todo: #86a5da;
@@ -169,6 +172,22 @@ html {
   font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.375rem;
+}
+
+/* Search: a wide dialog near the top, which grows downwards with its results. It lays out its own inside. */
+.search-palette.lg-dialog[open] {
+  --lg-modal-width: 44rem;
+  place-items: start center;
+  padding-top: min(12dvh, 7rem);
+}
+.search-palette .lg-modal-body {
+  padding: 0;
+  overflow: hidden;
+}
+/* As wide as there is room, and without a ring: it is always the field being typed in. */
+.search-palette .lg-input {
+  max-width: none;
+  outline: none;
 }
 
 /* Glass that holds text over a page that moves: frosted far enough to read on. */

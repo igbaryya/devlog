@@ -6,6 +6,7 @@ import { Modal } from '@/components/Modal';
 import { Page } from '@/components/Page';
 import { ProjectForm } from '@/components/ProjectForm';
 import { LoadError } from '@/components/Skeleton';
+import { WordsForm } from '@/components/WordsForm';
 import { useApi } from '@/hooks/useApi';
 import { useProject } from '@/hooks/useProject';
 import { useSubmit } from '@/hooks/useSubmit';
@@ -26,16 +27,19 @@ export function Settings() {
     return () => clearInterval(timer);
   });
 
-  const saved = () => {
+  const saved = (message: string) => () => {
     refetchProjects();
-    notify('Project saved');
+    notify(message);
   };
 
   return (
     <Page title="Settings" width="max-w-4xl">
       <div className="space-y-5">
         <Group title="Project" about="What the project is called and where its code lives.">
-          <ProjectForm project={project} onSaved={saved} />
+          <ProjectForm project={project} onSaved={saved('Project saved')} />
+        </Group>
+        <Group title="Search words" about="The journal is in plain English. With your own names for things here, search finds them too.">
+          <WordsForm project={project} onSaved={saved('Names saved')} />
         </Group>
         <Group title="Details" about="Set when the project was created.">
           <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-y-3 text-sm [&>dt]:text-muted-foreground">

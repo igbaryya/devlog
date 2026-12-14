@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, PenLine } from 'lucide-react';
 import { Button, Toolbar } from 'glisse';
@@ -9,6 +9,7 @@ import { Markdown } from '@/components/Markdown';
 import { Page } from '@/components/Page';
 import { LoadError, TextSkeleton } from '@/components/Skeleton';
 import { useApi } from '@/hooks/useApi';
+import { useFoundPassage } from '@/hooks/useFoundPassage';
 import { useProject } from '@/hooks/useProject';
 import { api, type JournalEntry, type JournalSummary } from '@/lib/api';
 import { monthOf } from '@/lib/calendar';
@@ -79,8 +80,10 @@ function DayTitle({ date, children }: { date: string; children?: ReactNode }) {
 }
 
 function Entry({ entry }: { entry: JournalEntry }) {
+  const text = useRef<HTMLDivElement>(null);
+  useFoundPassage(text);
   return (
-    <div className="pane px-6 py-8 md:px-12 md:py-11">
+    <div ref={text} className="pane px-6 py-8 md:px-12 md:py-11">
       <div key={entry.revision} className="mx-auto max-w-[64ch] animate-fade">
         <Markdown variant="page">{withoutEmptySections(entry.content) || '*This entry is empty.*'}</Markdown>
         <div className="mt-10 border-t border-border pt-4"><Byline entry={entry} /></div>
