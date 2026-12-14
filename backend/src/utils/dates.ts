@@ -5,10 +5,11 @@ export function localDate(at: Date = new Date()): string {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
+/** Made once: building a formatter takes far longer than using it, and every entry read needs one. */
+const LONG_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+
 /** "December 14, 2026" */
-export function longDate(date: string): string {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
-}
+export const longDate = (date: string): string => LONG_DATE.format(new Date(`${date}T00:00:00Z`));
 
 export function daysAgo(days: number, from: Date = new Date()): Date {
   const at = new Date(from);

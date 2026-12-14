@@ -49,6 +49,17 @@ const LOST_E = /^[^aeiou][aeiouy][^aeiouwxy]$/;
  * about: a server isn't a serve.
  */
 export function stem(word: string): string {
+  const known = stems.get(word);
+  if (known !== undefined) return known;
+  const term = toStem(word);
+  stems.set(word, term);
+  return term;
+}
+
+/** A journal says the same few thousand words over and over. */
+const stems = new Map<string, string>();
+
+function toStem(word: string): string {
   const form = IRREGULAR[word] ?? word;
   if (form.length <= MIN_STEM || WHOLE.has(form) || !LATIN.test(form)) return form;
   return withoutFinalVowel(withoutNounEnding(withoutInflection(withoutPlural(form))));
