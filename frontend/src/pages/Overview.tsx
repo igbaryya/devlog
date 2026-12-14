@@ -76,8 +76,11 @@ function LatestEntry({ slug, entry }: { slug: string; entry: JournalEntry | null
   return (
     <section className="pane px-7 py-8 md:px-10">
       <p className="text-sm text-muted-foreground">{dayName(entry.date)}</p>
-      <h2 className="mt-1 mb-5 font-serif text-3xl leading-none font-semibold tracking-tight">{formatLongDay(entry.date)}</h2>
-      <Markdown variant="page">{sectionOf(entry.content, 'Overview') ?? withoutEmptySections(entry.content)}</Markdown>
+      <h2 className="mt-1 font-serif text-3xl leading-none font-semibold tracking-tight">{formatLongDay(entry.date)}</h2>
+      {entry.quote && <blockquote className="mt-4 font-serif text-xl leading-snug text-balance text-primary italic">“{entry.quote}”</blockquote>}
+      <div className="mt-5">
+        <Markdown variant="page">{sectionOf(entry.content, 'Overview') ?? withoutEmptySections(entry.content)}</Markdown>
+      </div>
       {next && (
         <div className="mt-6 border-t border-border pt-5">
           <h3 className="mb-2 text-sm font-medium">Next steps</h3>

@@ -116,7 +116,7 @@ function registerJournalTools(server: McpServer, store: Store, agent: string | n
     'write_journal',
     {
       description:
-        "Write the day's journal entry. A new entry needs all five sections. To update one, send its revision and only the sections that change, each as its complete new text: rework it so it covers the whole day, keep what still holds, and don't repeat yourself. First person, plain English, readable by someone who doesn't know the code. Where plain words stand in for a name the developer uses, list the pair in names.",
+        "Write the day's journal entry. A new entry needs all five sections and a quote. To update one, send its revision and only the sections that change, each as its complete new text: rework it so it covers the whole day, keep what still holds, and don't repeat yourself. First person, plain English, readable by someone who doesn't know the code. Where plain words stand in for a name the developer uses, list the pair in names.",
       inputSchema: { project, ...agentJournalSchema.shape, names: agentNamesSchema },
     },
     tool(async ({ project: slug, names, ...input }: InProject & Record<string, unknown>) => {

@@ -30,8 +30,21 @@ export const journalSectionShape = {
   nextSteps: sectionText('What comes next. Plans and unfinished work go here, never under What Happened.'),
 };
 
+const quoteSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(140)
+  .refine((text) => !text.includes('\n'), 'one line only')
+  .refine((text) => !/^["“”]/.test(text), 'leave out the quotation marks: DevLog adds them')
+  .describe(
+    "One short line for the day, shown above the entry: what it taught or how it felt, true to what happened. Your own words, never a saying by someone else. Not a summary. A new entry needs one; an entry whose quote is null gets one with your next update, and a day that took another turn gets a better one."
+  )
+  .optional();
+
 export const agentJournalSchema = z.object({
   ...journalSectionShape,
+  quote: quoteSchema,
   date: dateSchema.optional().describe('Defaults to today. Give it only to finish an earlier day, e.g. after midnight'),
   revision: z.string().optional().describe('The revision of the entry you read. Required once the entry exists'),
 });

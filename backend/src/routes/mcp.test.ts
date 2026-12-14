@@ -11,6 +11,7 @@ const DAY = {
   challenges: 'It went smoothly.',
   decisions: 'Plain files are enough.',
   nextSteps: 'Use it for a week.',
+  quote: 'It works, and I still like it.',
 };
 
 describe('MCP endpoint', () => {
@@ -60,13 +61,23 @@ describe('MCP endpoint', () => {
     expect(updated.structuredContent.created).toBe(false);
 
     const entries = await get('/projects/devlog/journal');
-    expect(entries).toMatchObject([{ date: localDate(), updatedBy: 'devlog-test' }]);
+    expect(entries).toMatchObject([{ date: localDate(), updatedBy: 'devlog-test', quote: DAY.quote }]);
   });
 
   it('refuses code in the journal', async () => {
     const res = await call('write_journal', { project: 'devlog', ...DAY, overview: 'Ran:\n```\nnpm test\n```' });
     expect(res.isError).toBe(true);
     expect(res.content[0].text).toContain('no code blocks');
+  });
+
+  it.each([
+    ['“It works.”', 'leave out the quotation marks'],
+    ['It works.\nAnd I like it.', 'one line only'],
+    ['It works. '.repeat(20), '140'],
+  ])('refuses the quote %j', async (quote, reason) => {
+    const res = await call('write_journal', { project: 'devlog', ...DAY, quote });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(reason);
   });
 
   it('shares tasks with the portal, and records who changed them', async () => {

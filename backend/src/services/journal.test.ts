@@ -16,6 +16,7 @@ const FULL_DAY: AgentJournalInput = {
   challenges: 'Dragging cards felt jumpy for a while.',
   decisions: 'I kept everything in plain files.',
   nextSteps: 'Finish the search.',
+  quote: 'Small boards carry big plans.',
 };
 
 describe('journal', () => {
@@ -39,8 +40,26 @@ describe('journal', () => {
     expect(file).toContain('## Decisions & Discoveries\n\nI kept everything in plain files.');
   });
 
-  it('asks for every section of a new entry', async () => {
-    await expect(write({ overview: 'Only this.' })).rejects.toThrow('whatHappened, challenges, decisions, nextSteps');
+  it('asks for every section of a new entry, and a quote', async () => {
+    await expect(write({ overview: 'Only this.' })).rejects.toThrow('whatHappened, challenges, decisions, nextSteps, quote');
+  });
+
+  it('keeps the quote of the day apart from the text, until an agent has a better one', async () => {
+    const { entry } = await write(FULL_DAY);
+    expect(entry.quote).toBe('Small boards carry big plans.');
+    expect(entry.content).not.toContain('Small boards');
+
+    await edit('Finish the search.', 'Finish the search tomorrow.');
+    expect((await write({ overview: 'A good day.', revision: (await read()).revision })).entry.quote).toBe('Small boards carry big plans.');
+    expect((await write({ quote: 'It moved, so I left it alone.', revision: (await read()).revision })).entry.quote).toBe('It moved, so I left it alone.');
+  });
+
+  it('reads a day without a quote, and lets an agent add one', async () => {
+    await saveEntry(store, 'devlog', today, { content: '## Overview\n\nMine.', baseContent: '' }, uiActor);
+    const { quote, revision } = await read();
+    expect(quote).toBeNull();
+    const { entry } = await write({ quote: 'One line is a start.', revision });
+    expect(entry).toMatchObject({ quote: 'One line is a start.', content: '## Overview\n\nMine.', developerWrote: ['Mine.'] });
   });
 
   it('ends up with one entry when agents create the same day at once', async () => {

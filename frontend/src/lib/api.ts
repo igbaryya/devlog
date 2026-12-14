@@ -21,6 +21,8 @@ export type JournalEntry = {
   project: string;
   /** YYYY-MM-DD */
   date: string;
+  /** A short line for the day, written by the agent. Null for a day that has none. */
+  quote: string | null;
   /** Markdown, without the date title. */
   content: string;
   updated: string | null;

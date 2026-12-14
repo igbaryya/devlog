@@ -68,6 +68,8 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 What DevLog enforces, whatever the agent does:
 
 - **One entry per day.** A second one is refused; the agent has to update the first.
+- **A quote for every day.** A new entry needs one: a short line of the agent's own, shown on the overview. It is kept as `quote`
+  in the entry's frontmatter, and an agent may replace it.
 - **No code in the journal.** Code blocks are refused.
 - **Done needs a reason.** Setting a task to done takes a note on what confirmed it, which goes into the task's history.
 - **No duplicate tasks.** A title that already exists is refused unless the agent says it is meant.

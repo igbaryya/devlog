@@ -21,6 +21,8 @@ import { getProject } from './projects';
 export interface JournalEntry {
   project: string;
   date: string;
+  /** A short line for the day, from the agent. Null for a day that has none. */
+  quote: string | null;
   /** The text under the date title. */
   content: string;
   updated: string | null;
@@ -52,6 +54,7 @@ async function readEntry(store: Store, slug: string, date: string): Promise<Stor
     entry: {
       project: slug,
       date,
+      quote: data.quote ? String(data.quote) : null,
       content,
       updated: data.updated ? String(data.updated) : null,
       updatedBy: data.updated_by ? String(data.updated_by) : null,
@@ -123,21 +126,21 @@ export async function getEntryForAgent(store: Store, slug: string, date: string)
 
 /** Creates the day's entry, or updates the sections given. Never a second entry, never over the developer's words. */
 export async function writeEntryAsAgent(store: Store, slug: string, input: AgentJournalInput, actor: Actor): Promise<{ created: boolean; entry: AgentJournalEntry }> {
-  const { date = localDate(), revision, ...sections } = input;
+  const { date = localDate(), revision, quote, ...sections } = input;
   if (date > localDate()) throw badRequest(`${date} hasn't happened yet: today is ${localDate()}`);
   await getProject(store, slug);
 
   return store.withLock(slug, async () => {
     const stored = await readEntry(store, slug, date);
-    const content = stored ? updatedContent(stored, sections, revision) : newContent(date, sections);
-    const data = { ...stored?.data, ...authorship(stored, content) };
+    const content = stored ? updatedContent(stored, sections, revision) : newContent(date, sections, quote);
+    const data = { ...stored?.data, quote: quote ?? stored?.entry.quote, ...authorship(stored, content) };
     return { created: !stored, entry: withAuthorship(await writeEntry(store, slug, date, data, content, actor)) };
   });
 }
 
-function newContent(date: string, sections: SectionTexts): string {
-  const missing = JOURNAL_SECTIONS.filter(({ key }) => !sections[key]).map(({ key }) => key);
-  if (missing.length) throw badRequest(`There is no entry for ${date} yet, and a new one needs every section. Missing: ${missing.join(', ')}`);
+function newContent(date: string, sections: SectionTexts, quote: string | undefined): string {
+  const missing = [...JOURNAL_SECTIONS.filter(({ key }) => !sections[key]).map(({ key }) => key), ...(quote ? [] : ['quote'])];
+  if (missing.length) throw badRequest(`There is no entry for ${date} yet, and a new one needs every section and a quote. Missing: ${missing.join(', ')}`);
   return renderSections(sections);
 }
 
