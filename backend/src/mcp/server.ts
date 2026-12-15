@@ -104,7 +104,7 @@ function registerReadTools(server: McpServer, store: Store) {
     'get_context',
     {
       description:
-        "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, and tasks finished in the last week. `checkIn` is the developer's own plan for today and, by the evening, how they felt it went (satisfaction 1 to 5): let it tell you what the day was for, but it is theirs, so don't copy it into the journal or count a plan as done.",
+        "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, and tasks finished in the last week. `summariesWanted` lists the days the developer flagged as too long: read each with get_journal and send its summary with write_journal. `checkIn` is the developer's own plan for today and, by the evening, how they felt it went (satisfaction 1 to 5): let it tell you what the day was for, but it is theirs, so don't copy it into the journal or count a plan as done.",
       inputSchema: { project },
     },
     tool(async ({ project: slug }: InProject) => ({ ...(await getContext(store, slug)) }))
@@ -133,7 +133,7 @@ function registerJournalTools(server: McpServer, store: Store, agent: string | n
   server.registerTool(
     'get_journal',
     {
-      description: "Read one day's journal entry. `revision` is what write_journal needs to change it; `developerWrote` lists the passages that have to stay word for word.",
+      description: "Read one day's journal entry. `revision` is what write_journal needs to change it; `developerWrote` lists the passages that have to stay word for word; `summaryWanted` means the developer asks for a summary of this day.",
       inputSchema: { project, date: dateSchema.optional() },
     },
     tool(async ({ project: slug, date = localDate() }: InProject & { date?: string }) => ({ date, entry: await getEntryForAgent(store, slug, date) }))
@@ -143,7 +143,7 @@ function registerJournalTools(server: McpServer, store: Store, agent: string | n
     'write_journal',
     {
       description:
-        "Write the day's journal entry. A new entry needs all five sections and a quote. To update one, send its revision and only the sections that change, each as its complete new text: rework it so it covers the whole day, keep what still holds, and don't repeat yourself. First person, plain English, readable by someone who doesn't know the code. Where plain words stand in for a name the developer uses, list the pair in names.",
+        "Write the day's journal entry. A new entry needs all five sections and a quote. To update one, send its revision and only the sections that change, each as its complete new text: rework it so it covers the whole day, keep what still holds, and don't repeat yourself. To sum up a flagged day, send its revision and the summary alone. First person, plain English, readable by someone who doesn't know the code. Where plain words stand in for a name the developer uses, list the pair in names.",
       inputSchema: { project, ...agentJournalSchema.shape, names: agentNamesSchema },
     },
     tool(async ({ project: slug, names, ...input }: InProject & Record<string, unknown>) => {

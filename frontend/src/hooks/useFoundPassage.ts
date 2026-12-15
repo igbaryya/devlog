@@ -9,12 +9,17 @@ const BLOCKS = 'p, li, h3, h4, h5, h6, td, pre';
 const marked = { backgroundColor: 'var(--color-mark)', borderRadius: '4px' };
 const MARK = [marked, { ...marked, offset: 0.5 }, { ...marked, backgroundColor: 'transparent' }];
 
+/** The passage a search result opened this page for, if one did. */
+export function useSearchedPassage(): string | null {
+  return (useLocation().state as Partial<FoundState> | null)?.passage ?? null;
+}
+
 /** When the page was opened from a search, scrolls to the passage that was found and marks it for a moment. */
 export function useFoundPassage(container: RefObject<HTMLElement | null>) {
-  const { key, state } = useLocation();
+  const { key } = useLocation();
+  const passage = useSearchedPassage();
 
   useEffect(() => {
-    const { passage } = (state ?? {}) as Partial<FoundState>;
     if (!passage || !container.current) return;
     const blocks = [...container.current.querySelectorAll<HTMLElement>(BLOCKS)];
     const block = blocks[findPassage(blocks.map((element) => element.textContent ?? ''), passage)];

@@ -85,6 +85,22 @@ describe('MCP endpoint', () => {
     expect(res.content[0].text).toContain(reason);
   });
 
+  it('tells agents which days the developer flagged as too long, and takes their summary', async () => {
+    const date = localDate();
+    const flag = (summarize: boolean) =>
+      fetch(`${address}/api/projects/devlog/journal/${date}`, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-devlog': '1' }, body: JSON.stringify({ summarize }) });
+    expect((await flag(true)).status).toBe(200);
+
+    const context = (await call('get_context', { project: 'devlog' })).structuredContent;
+    expect(context.summariesWanted).toEqual([date]);
+    expect((await call('write_journal', { project: 'devlog', summary: '## Summary\n\nShort.', revision: context.journal.revision })).content[0].text).toContain('leave out the heading');
+
+    await call('write_journal', { project: 'devlog', summary: 'It works.', revision: context.journal.revision });
+    expect(await get(`/projects/devlog/journal/${date}`)).toMatchObject({ summary: 'It works.', summaryWanted: false, content: context.journal.content });
+    expect((await call('get_context', { project: 'devlog' })).structuredContent.summariesWanted).toEqual([]);
+    expect((await flag(false)).status).toBe(200);
+  });
+
   it('shares tasks with the portal, and records who changed them', async () => {
     const created = await call('create_task', { project: 'devlog', title: 'Add keyboard shortcuts', subtasks: ['List them'] });
     const { id } = created.structuredContent.task;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flag } from 'lucide-react';
 import type { JournalSummary } from '@/lib/api';
 import { firstWeekday, monthGrid, monthOf, monthTitle, shiftMonth, weekdayInitials } from '@/lib/calendar';
 import { iconButtonClass } from '@/lib/formClasses';
@@ -69,7 +69,10 @@ function EntryList({ slug, entries, selected }: { slug: string; entries: Journal
           >
             <span className="flex items-baseline justify-between gap-2 text-sm">
               <span className="font-medium">{formatLongDay(entry.date)}</span>
-              <span className="text-xs text-muted-foreground">{dayName(entry.date)}</span>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {entry.summaryWanted && <Flag size={11} aria-label="Flagged for summary" className="text-primary" />}
+                {dayName(entry.date)}
+              </span>
             </span>
             {entry.excerpt && <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{entry.excerpt}</span>}
           </Link>

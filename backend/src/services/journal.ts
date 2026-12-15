@@ -16,6 +16,9 @@ import { getProject } from './projects';
  * that isn't in that list is the developer's, whether it was typed in the portal or in a text editor, and an agent's update has to keep it
  * word for word. A listed passage that is gone from the text was cut or reworded by the developer, so an agent can't put it back
  * (`removed_passages`).
+ *
+ * A day the developer flagged as too long has `summarize` in its frontmatter, and once an agent wrote it, the `summary` and the
+ * revision of the text it sums up (`summary_of`). When the text moves on, the day asks for a summary again.
  */
 
 export interface JournalEntry {
@@ -23,6 +26,10 @@ export interface JournalEntry {
   date: string;
   /** A short line for the day, from the agent. Null for a day that has none. */
   quote: string | null;
+  /** The whole day in short, from an agent. Null for a day that has none, which is most of them. */
+  summary: string | null;
+  /** The developer flagged the day, and there is no summary yet of the text as it is now. */
+  summaryWanted: boolean;
   /** The text under the date title. */
   content: string;
   updated: string | null;
@@ -49,25 +56,30 @@ async function readEntry(store: Store, slug: string, date: string): Promise<Stor
 
   const { data, body } = parseDocument(text, file);
   const content = body.startsWith(title(date)) ? body.slice(title(date).length).trim() : body;
+  const revision = fingerprint(content);
   return {
     data,
     entry: {
       project: slug,
       date,
       quote: data.quote ? String(data.quote) : null,
+      summary: data.summary ? String(data.summary) : null,
+      summaryWanted: data.summarize === true && !(data.summary && data.summary_of === revision),
       content,
       updated: data.updated ? String(data.updated) : null,
       updatedBy: data.updated_by ? String(data.updated_by) : null,
-      revision: fingerprint(content),
+      revision,
     },
   };
 }
 
-async function writeEntry(store: Store, slug: string, date: string, data: Metadata, content: string, actor: Actor): Promise<StoredEntry> {
-  const metadata = { ...data, project: slug, date, type: 'daily-journal', updated: new Date().toISOString(), updated_by: actor.name };
-  await store.write(journalFile(slug, date), renderDocument(metadata, `${title(date)}\n\n${content.trim()}`));
+async function storeEntry(store: Store, slug: string, date: string, data: Metadata, content: string): Promise<StoredEntry> {
+  await store.write(journalFile(slug, date), renderDocument(data, `${title(date)}\n\n${content.trim()}`));
   return (await readEntry(store, slug, date))!;
 }
+
+const writeEntry = (store: Store, slug: string, date: string, data: Metadata, content: string, actor: Actor): Promise<StoredEntry> =>
+  storeEntry(store, slug, date, { ...data, project: slug, date, type: 'daily-journal', updated: new Date().toISOString(), updated_by: actor.name }, content);
 
 /** Every entry in full, newest first. */
 export async function readEntries(store: Store, slug: string): Promise<JournalEntry[]> {
@@ -88,12 +100,14 @@ async function entryDates(store: Store, slug: string): Promise<string[]> {
   return names.flatMap((name) => name.match(ENTRY_FILE)?.[1] ?? []).reverse();
 }
 
-export async function getEntry(store: Store, slug: string, date: string): Promise<JournalEntry> {
+async function requireEntry(store: Store, slug: string, date: string): Promise<StoredEntry> {
   await getProject(store, slug);
   const stored = await readEntry(store, slug, date);
   if (!stored) throw notFound(`A journal entry for ${date}`);
-  return stored.entry;
+  return stored;
 }
+
+export const getEntry = async (store: Store, slug: string, date: string): Promise<JournalEntry> => (await requireEntry(store, slug, date)).entry;
 
 /** The newest entry, or the newest before a given day. */
 export async function latestEntry(store: Store, slug: string, before?: string): Promise<JournalEntry | null> {
@@ -114,9 +128,26 @@ export async function saveEntry(store: Store, slug: string, date: string, input:
   });
 }
 
+/**
+ * Flags a day as too long, so agents write a summary of it, or takes the flag back together with the summary. The text stays as
+ * it is either way, and so does who updated it last.
+ */
+export async function flagEntry(store: Store, slug: string, date: string, summarize: boolean): Promise<JournalEntry> {
+  return store.withLock(slug, async () => {
+    const { data, entry } = await requireEntry(store, slug, date);
+    const flag = summarize ? { summarize } : { summarize: undefined, summary: undefined, summary_of: undefined };
+    return (await storeEntry(store, slug, date, { ...data, ...flag }, entry.content)).entry;
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Agents
 // ---------------------------------------------------------------------------
+
+/** The days that wait for an agent's summary, newest first. */
+export async function daysWantingSummary(store: Store, slug: string): Promise<string[]> {
+  return (await readEntries(store, slug)).filter((entry) => entry.summaryWanted).map((entry) => entry.date);
+}
 
 export async function getEntryForAgent(store: Store, slug: string, date: string): Promise<AgentJournalEntry | null> {
   await getProject(store, slug);
@@ -126,17 +157,19 @@ export async function getEntryForAgent(store: Store, slug: string, date: string)
 
 /** Creates the day's entry, or updates the sections given. Never a second entry, never over the developer's words. */
 export async function writeEntryAsAgent(store: Store, slug: string, input: AgentJournalInput, actor: Actor): Promise<{ created: boolean; entry: AgentJournalEntry }> {
-  const { date = localDate(), revision, quote, ...sections } = input;
+  const { date = localDate(), revision, quote, summary, ...sections } = input;
   if (date > localDate()) throw badRequest(`${date} hasn't happened yet: today is ${localDate()}`);
   await getProject(store, slug);
 
   return store.withLock(slug, async () => {
     const stored = await readEntry(store, slug, date);
     const content = stored ? updatedContent(stored, sections, revision) : newContent(date, sections, quote);
-    const data = { ...stored?.data, quote: quote ?? stored?.entry.quote, ...authorship(stored, content) };
+    const data = { ...stored?.data, quote: quote ?? stored?.entry.quote, ...summaryOf(content, summary), ...authorship(stored, content) };
     return { created: !stored, entry: withAuthorship(await writeEntry(store, slug, date, data, content, actor)) };
   });
 }
+
+const summaryOf = (content: string, summary: string | undefined): Metadata => (summary ? { summarize: true, summary, summary_of: fingerprint(content.trim()) } : {});
 
 function newContent(date: string, sections: SectionTexts, quote: string | undefined): string {
   const missing = [...JOURNAL_SECTIONS.filter(({ key }) => !sections[key]).map(({ key }) => key), ...(quote ? [] : ['quote'])];

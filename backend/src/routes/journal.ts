@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
-import { journalParamsSchema, saveJournalSchema } from '../schemas/journal';
+import { flagJournalSchema, journalParamsSchema, saveJournalSchema } from '../schemas/journal';
 import { projectParamsSchema } from '../schemas/projects';
-import { getEntry, listEntries, saveEntry } from '../services/journal';
+import { flagEntry, getEntry, listEntries, saveEntry } from '../services/journal';
 import { uiActor } from '../utils/actor';
 
 export async function journalRoutes(fastify: FastifyInstance) {
@@ -15,5 +15,10 @@ export async function journalRoutes(fastify: FastifyInstance) {
   fastify.put('/projects/:slug/journal/:date', async (request) => {
     const { slug, date } = journalParamsSchema.parse(request.params);
     return saveEntry(fastify.store, slug, date, saveJournalSchema.parse(request.body), uiActor);
+  });
+
+  fastify.patch('/projects/:slug/journal/:date', async (request) => {
+    const { slug, date } = journalParamsSchema.parse(request.params);
+    return flagEntry(fastify.store, slug, date, flagJournalSchema.parse(request.body).summarize);
   });
 }

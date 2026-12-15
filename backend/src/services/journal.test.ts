@@ -5,7 +5,7 @@ import type { Store } from '../storage/store';
 import { storeWithProject } from '../test/helpers';
 import { agentActor, uiActor } from '../utils/actor';
 import { localDate } from '../utils/dates';
-import { getEntry, getEntryForAgent, listEntries, saveEntry, writeEntryAsAgent } from './journal';
+import { daysWantingSummary, flagEntry, getEntry, getEntryForAgent, listEntries, saveEntry, writeEntryAsAgent } from './journal';
 
 const agent = agentActor('claude-code');
 const today = localDate();
@@ -60,6 +60,37 @@ describe('journal', () => {
     expect(quote).toBeNull();
     const { entry } = await write({ quote: 'One line is a start.', revision });
     expect(entry).toMatchObject({ quote: 'One line is a start.', content: '## Overview\n\nMine.', developerWrote: ['Mine.'] });
+  });
+
+  it('asks agents to sum up a flagged day, and keeps its text and byline as they are', async () => {
+    await saveEntry(store, 'devlog', today, { content: '## Overview\n\nA very long day.', baseContent: '' }, uiActor);
+    const before = await read();
+    expect(before).toMatchObject({ summary: null, summaryWanted: false });
+
+    expect(await flagEntry(store, 'devlog', today, true)).toMatchObject({ summaryWanted: true, content: before.content, updated: before.updated, updatedBy: 'you' });
+    expect(await daysWantingSummary(store, 'devlog')).toEqual([today]);
+
+    const { entry } = await write({ summary: 'Long, but it worked.\n\n- One thing is still open.', revision: before.revision });
+    expect(entry).toMatchObject({ summary: 'Long, but it worked.\n\n- One thing is still open.', summaryWanted: false, content: before.content, revision: before.revision });
+    expect(await daysWantingSummary(store, 'devlog')).toEqual([]);
+  });
+
+  it('asks for a new summary when the text moved on, unless the same update brings one', async () => {
+    await write({ ...FULL_DAY, summary: 'The board works.' });
+    expect((await read()).summaryWanted).toBe(false);
+
+    await edit('Finish the search.', 'Finish the search tomorrow.');
+    expect(await read()).toMatchObject({ summary: 'The board works.', summaryWanted: true });
+
+    const updated = await write({ overview: 'A good day.', summary: 'The board works, the search is next.', revision: (await read()).revision });
+    expect(updated.entry).toMatchObject({ summary: 'The board works, the search is next.', summaryWanted: false });
+  });
+
+  it('drops the summary with the flag, and has nothing to flag on a day without an entry', async () => {
+    await write({ ...FULL_DAY, summary: 'The board works.' });
+    expect(await flagEntry(store, 'devlog', today, false)).toMatchObject({ summary: null, summaryWanted: false });
+    expect(await store.read(journalFile('devlog', today))).not.toContain('summar');
+    await expect(flagEntry(store, 'devlog', '2026-01-01', true)).rejects.toThrow('A journal entry for 2026-01-01 not found');
   });
 
   it('ends up with one entry when agents create the same day at once', async () => {

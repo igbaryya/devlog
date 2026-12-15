@@ -109,7 +109,7 @@ function Block({ title, link, children }: { title: string; link?: { to: string; 
   );
 }
 
-/** Enough of the entry to know where things stand: how the day went, and what comes next. */
+/** Enough of the entry to know where things stand: its summary, or how the day went and what comes next. */
 function LatestEntry({ slug, entry }: { slug: string; entry: JournalEntry | null }) {
   if (!entry) {
     return (
@@ -122,14 +122,14 @@ function LatestEntry({ slug, entry }: { slug: string; entry: JournalEntry | null
       </section>
     );
   }
-  const next = sectionOf(entry.content, 'Next Steps');
+  const next = entry.summary ? null : sectionOf(entry.content, 'Next Steps');
   return (
     <section className="pane px-7 py-8 md:px-10">
       <p className="text-sm text-muted-foreground">{dayName(entry.date)}</p>
       <h2 className="mt-1 font-serif text-3xl leading-none font-semibold tracking-tight">{formatLongDay(entry.date)}</h2>
       {entry.quote && <blockquote className="mt-4 font-serif text-xl leading-snug text-balance text-primary italic">“{entry.quote}”</blockquote>}
       <div className="mt-5">
-        <Markdown variant="page">{sectionOf(entry.content, 'Overview') ?? withoutEmptySections(entry.content)}</Markdown>
+        <Markdown variant="page">{entry.summary ?? sectionOf(entry.content, 'Overview') ?? withoutEmptySections(entry.content)}</Markdown>
       </div>
       {next && (
         <div className="mt-6 border-t border-border pt-5">

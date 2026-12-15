@@ -11,6 +11,12 @@ export function sectionOf(content: string, heading: string): string | null {
   return body.join('\n').trim() || null;
 }
 
+/** "4,278 words" */
+export function wordCount(content: string): string {
+  const words = content.split(/\s+/).filter(Boolean).length;
+  return `${words.toLocaleString('en-US')} ${words === 1 ? 'word' : 'words'}`;
+}
+
 /** For reading: a heading with nothing under it yet is left out. */
 export const withoutEmptySections = (content: string) => content.replace(/^## .*\n*(?=## |$(?![\s\S]))/gm, '').trim();
 

@@ -6,7 +6,7 @@ import { currentMemory } from './memories';
 import { getOverview } from './overview';
 
 const entry = (date: string, overview = `The work of ${date} in one sentence, long enough to stand alone.`): JournalEntry => ({
-  project: 'devlog', date, quote: null, content: `## Overview\n\n${overview}\n\n## What Happened\n\n- Something.`, updated: null, updatedBy: null, revision: '',
+  project: 'devlog', date, quote: null, summary: null, summaryWanted: false, content: `## Overview\n\n${overview}\n\n## What Happened\n\n- Something.`, updated: null, updatedBy: null, revision: '',
 });
 
 /** Newest first, as the journal reads them. */

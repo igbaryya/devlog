@@ -58,8 +58,8 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | Tool | What it does |
 |---|---|
 | `list_projects` | Every project; with `cwd`, also which one is developed in that folder |
-| `get_context` | Today's entry, the one before it, your check-in for today, open tasks, and tasks finished in the last week |
-| `get_journal` / `write_journal` | Read a day's entry; create it, or rework the sections that changed |
+| `get_context` | Today's entry, the one before it, your check-in for today, open tasks, tasks finished in the last week, and days that want a summary |
+| `get_journal` / `write_journal` | Read a day's entry; create it, rework the sections that changed, or sum up a day you flagged |
 | `search` | Passages in the journal and tasks, by what they are about |
 | `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its changelog and history |
 | `create_task` / `update_task` / `delete_task` | Tasks, and the group each is in |
@@ -85,6 +85,19 @@ You can edit anything, in the portal or in a text editor.
 - **In a changelog:** an agent can't change or delete an entry you wrote. One of its own that you edit becomes yours.
 - **At the same time:** if an agent writes while you are editing the same entry, your save merges the two versions by
   passage. If you both changed the same task description, the portal tells you and keeps what you typed.
+
+## Long days
+
+Some days grow too long to read. **Flag for summary** on that day asks for a short version. The next agent that works on the
+project sees the flag and writes it, in 150 words or so.
+
+- The day then opens with the summary, and so does the overview. **Read the full day** shows the entry, which stays as it was.
+  Search still covers all of it.
+- When the entry changes after that, the portal says so, and the next agent brings the summary up to date.
+- **Print** takes what is open, so only the summary until you open the full day. **Email** always has the full entry.
+- **×** removes the summary and the flag.
+
+Both are in the entry's frontmatter, as `summarize` and `summary`.
 
 ## Print and email
 

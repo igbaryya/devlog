@@ -23,6 +23,10 @@ export type JournalEntry = {
   date: string;
   /** A short line for the day, written by the agent. Null for a day that has none. */
   quote: string | null;
+  /** The whole day in short, from an agent. Null for a day that has none. */
+  summary: string | null;
+  /** The day is flagged, and there is no summary yet of the text as it is now. */
+  summaryWanted: boolean;
   /** Markdown, without the date title. */
   content: string;
   updated: string | null;
@@ -186,6 +190,8 @@ export const api = {
   journal: {
     list: (slug: string) => request<JournalSummary[]>(`/projects/${slug}/journal`),
     get: (slug: string, date: string) => request<JournalEntry>(`/projects/${slug}/journal/${date}`),
+    /** Asks agents for a summary of a day that grew too long, or takes that back together with the summary. */
+    flag: (slug: string, date: string, summarize: boolean) => request<JournalEntry>(`/projects/${slug}/journal/${date}`, json('PATCH', { summarize })),
     // keepalive lets the last save finish when the tab is being closed.
     save: (slug: string, date: string, body: { content: string; baseContent: string }) =>
       request<JournalEntry>(`/projects/${slug}/journal/${date}`, { ...json('PUT', body), keepalive: JSON.stringify(body).length < 60_000 }),
