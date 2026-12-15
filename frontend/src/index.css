@@ -211,6 +211,21 @@ html {
 }
 
 /*
+ * What scrolls under a page's bar fades to almost nothing behind the title. Glisse also blurs it, outside Safari, with a filter
+ * over the whole scroller that is drawn again for every frame: most of the GPU's work while scrolling, and too much at 120 Hz.
+ * Blurring only the strip under the bar costs as much. The filter is set inline, hence the !important.
+ */
+.page-scroll.lg-scroll[data-soften="filter"] {
+  --lg-edge-fade: linear-gradient(
+    to bottom,
+    transparent calc(0.4 * var(--lg-edge-top-size)),
+    rgb(0 0 0 / 0.12) calc(0.65 * var(--lg-edge-top-size)),
+    #000 var(--lg-edge-top-size)
+  );
+  filter: none !important;
+}
+
+/*
  * A project's window. The page fills all of it and runs on under the floating sidebar, so what scrolls sideways passes
  * behind the glass; `--page-start` is how far in a page begins to stay clear of it.
  */

@@ -19,7 +19,7 @@ export function Page({ title, actions, width = '', children }: { title: string; 
         </div>
         <ProjectButtons />
       </header>
-      <ScrollArea bar="var(--page-bar)" className="min-h-0">
+      <ScrollArea bar="var(--page-bar)" className="page-scroll min-h-0">
         <div className="page-gutters pt-2 pb-10">
           <div className={`mx-auto animate-rise ${width}`}>{children}</div>
         </div>
