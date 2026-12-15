@@ -107,6 +107,10 @@ An entry can have several commits, or none. DevLog checks how a commit is writte
 
 ⌘K (Ctrl+K) searches the open project from any page, and opens a day at the passage it found.
 
+The **Tasks** and **Changelog** pages have a search of their own. On Tasks, ⌘F goes to it and ⌘N opens a new task. A browser's
+tab keeps ⌘N for a new window, so that one needs DevLog in a window of its own. In Chrome: **Cast, save and share → Install
+page as app**.
+
 | You type | It finds |
 |---|---|
 | `releases` | release, released, releasing |

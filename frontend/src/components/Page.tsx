@@ -3,21 +3,24 @@ import { Search } from 'lucide-react';
 import { Button, ScrollArea } from 'glisse';
 import { ActivityButton } from '@/components/ActivityButton';
 import { useProject } from '@/hooks/useProject';
-import { SEARCH_SHORTCUT } from '@/hooks/useSearchShortcut';
+import { shortcutLabel } from '@/hooks/useShortcut';
+
+type Props = { title: string; actions?: ReactNode; width?: string; ownSearch?: boolean; children: ReactNode };
 
 /** A page of a project: its name and what can be done on it, on a bar that stays while the rest scrolls under it. Where the
- * window has no room for both, the actions get a row of their own. */
-export function Page({ title, actions, width = '', children }: { title: string; actions?: ReactNode; width?: string; children: ReactNode }) {
+ * window has no room for both, the actions get a row of their own. A page with its own search among the actions has the bar to
+ * itself: the project's search and activity aren't on it. */
+export function Page({ title, actions, width = '', ownSearch = false, children }: Props) {
   const { project } = useProject();
   return (
     <div className={`relative flex h-full flex-col ${actions ? 'max-xl:[--page-bar:7.25rem]' : ''}`}>
       <title>{title === project.name ? title : `${title} · ${project.name}`}</title>
       <header className="page-gutters pointer-events-none absolute inset-x-0 top-0 z-10">
-        <div className={`mx-auto flex min-h-(--page-bar) flex-wrap items-center justify-between gap-x-6 xl:pr-21 ${width}`}>
-          <h1 className={`min-w-0 truncate text-xl font-semibold tracking-tight max-xl:pr-21 max-md:pl-11 ${actions ? 'max-xl:w-full max-xl:pt-3.5' : ''}`}>{title}</h1>
+        <div className={`mx-auto flex min-h-(--page-bar) flex-wrap items-center justify-between gap-x-6 ${ownSearch ? '' : 'xl:pr-21'} ${width}`}>
+          <h1 className={`min-w-0 truncate text-xl font-semibold tracking-tight max-md:pl-11 ${ownSearch ? '' : 'max-xl:pr-21'} ${actions ? 'max-xl:w-full max-xl:pt-3.5' : ''}`}>{title}</h1>
           {actions && <div className="pointer-events-auto flex items-center gap-2 max-xl:page-bleed max-xl:overflow-x-auto max-xl:pt-1 max-xl:pb-3">{actions}</div>}
         </div>
-        <ProjectButtons />
+        {!ownSearch && <ProjectButtons />}
       </header>
       <ScrollArea bar="var(--page-bar)" className="page-scroll min-h-0">
         <div className="page-gutters pt-2 pb-10">
@@ -28,12 +31,12 @@ export function Page({ title, actions, width = '', children }: { title: string; 
   );
 }
 
-/** What every page has at the end of its bar, in the same place whatever the page's width. */
+/** What is at the end of the bar, in the same place whatever the page's width. */
 function ProjectButtons() {
   const { openSearch } = useProject();
   return (
     <div className="pointer-events-auto absolute top-0 right-(--gutter) flex h-18 items-center gap-2">
-      <Button size="md" icon={<Search />} aria-label="Search" aria-keyshortcuts="Meta+K Control+K" title={`Search ${SEARCH_SHORTCUT}`} onClick={openSearch} />
+      <Button size="md" icon={<Search />} aria-label="Search" aria-keyshortcuts="Meta+K Control+K" title={`Search ${shortcutLabel('K')}`} onClick={openSearch} />
       <ActivityButton />
     </div>
   );

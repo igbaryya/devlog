@@ -39,6 +39,7 @@ export function Changelog() {
       <Page
         title="Changelog"
         width="max-w-4xl"
+        ownSearch
         actions={
           <>
             <SearchField size="md" className="min-w-40" aria-label="Search changes" value={search} onValueChange={setSearch} />

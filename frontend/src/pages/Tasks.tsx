@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { Columns3, List, Plus, SlidersHorizontal } from 'lucide-react';
 import { Button, SearchField } from 'glisse';
 import { Menu, MenuItem } from '@/components/Menu';
@@ -13,6 +13,7 @@ import { TaskList } from '@/components/TaskList';
 import { TaskPanel } from '@/components/TaskPanel';
 import { useOpenTask } from '@/hooks/useOpenTask';
 import { useProject } from '@/hooks/useProject';
+import { shortcutLabel, useShortcut } from '@/hooks/useShortcut';
 import { useStoredView } from '@/hooks/useStoredView';
 import { useTasks } from '@/hooks/useTasks';
 import { filterTasks, NO_FILTER, PRIORITIES, priorityLabel, STATUSES, statusLabel, type TaskFilter } from '@/lib/tasks';
@@ -31,6 +32,14 @@ export function Tasks() {
   const [view, setView] = useStoredView('devlog-task-view', VIEWS);
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
   const [creating, setCreating] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
+
+  useShortcut('f', () => {
+    search.current?.focus();
+    search.current?.select();
+  });
+  // A browser's tab keeps this one for itself. It gets here when DevLog has a window of its own.
+  useShortcut('n', () => setCreating(true));
 
   // The board's columns are the statuses, so it has no filter for them.
   const shown = filterTasks(tasks, view === 'list' ? filter : { ...filter, status: null });
@@ -40,9 +49,10 @@ export function Tasks() {
     <>
       <Page
         title="Tasks"
+        ownSearch
         actions={
           <>
-            <Filters filter={filter} onChange={setFilter} withStatus={view === 'list'} />
+            <Filters searchRef={search} filter={filter} onChange={setFilter} withStatus={view === 'list'} />
             <Segmented label="View" value={view} options={VIEWS} onChange={setView} />
             <Button size="md" variant="filled" icon={<Plus />} className="shrink-0" onClick={() => setCreating(true)}>New task</Button>
           </>
@@ -64,14 +74,16 @@ export function Tasks() {
   );
 }
 
-function Filters({ filter, onChange, withStatus }: { filter: TaskFilter; onChange: (filter: TaskFilter) => void; withStatus: boolean }) {
+type FiltersProps = { searchRef: Ref<HTMLInputElement>; filter: TaskFilter; onChange: (filter: TaskFilter) => void; withStatus: boolean };
+
+function Filters({ searchRef, filter, onChange, withStatus }: FiltersProps) {
   const toggle = <K extends 'priority' | 'status'>(key: K, value: TaskFilter[K]) => onChange({ ...filter, [key]: filter[key] === value ? null : value });
   const status = withStatus ? filter.status : null;
   const active = [filter.priority && priorityLabel(filter.priority), status && statusLabel(status)].filter(Boolean).join(', ');
 
   return (
     <>
-      <SearchField size="md" className="min-w-40" aria-label="Search tasks" value={filter.search} onValueChange={(search) => onChange({ ...filter, search })} />
+      <SearchField ref={searchRef} size="md" className="min-w-40" aria-label="Search tasks" aria-keyshortcuts="Meta+F Control+F" title={`Search tasks ${shortcutLabel('F')}`} value={filter.search} onValueChange={(search) => onChange({ ...filter, search })} />
       <Menu label="Filter" trigger={<Button size="md" icon={<SlidersHorizontal />} tint={active ? 'var(--color-primary)' : undefined}>{active || 'Filter'}</Button>}>
         <p className="px-2.5 pt-1.5 pb-1 text-xs text-muted-foreground">Priority</p>
         {PRIORITIES.map(({ value, label }) => (

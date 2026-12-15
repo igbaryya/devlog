@@ -7,7 +7,7 @@ import { LoadError } from '@/components/Skeleton';
 import { useApi } from '@/hooks/useApi';
 import type { ProjectContext } from '@/hooks/useProject';
 import { useProjectEvents } from '@/hooks/useProjectEvents';
-import { useSearchShortcut } from '@/hooks/useSearchShortcut';
+import { useShortcut } from '@/hooks/useShortcut';
 import { api } from '@/lib/api';
 import { rememberProject } from '@/lib/projects';
 
@@ -26,7 +26,7 @@ export function Layout() {
   const [searching, setSearching] = useState(false);
   const project = projects?.find((p) => p.slug === slug);
   const openSearch = useCallback(() => setSearching(true), []);
-  useSearchShortcut(openSearch);
+  useShortcut('k', openSearch);
 
   useEffect(() => {
     if (project) rememberProject(project.slug);
