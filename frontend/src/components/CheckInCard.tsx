@@ -110,7 +110,9 @@ function ReflectionForm({ doneToday, ...form }: FormProps & { doneToday: Task[] 
       <div className={`grid gap-3 ${plan ? 'md:grid-cols-2' : ''}`}>
         {plan && <Inset title="The plan was"><Markdown variant="quote">{plan}</Markdown></Inset>}
         <Inset title={doneToday.length ? `Done today: ${doneToday.length}` : 'Done today'}>
-          <TaskLinks slug={form.slug} tasks={doneToday} empty="No task was marked done. Some days go into the hard parts." />
+          <div className="-mx-3 ghost-scroll max-h-60 px-3">
+            <TaskLinks slug={form.slug} tasks={doneToday} empty="No task was marked done. Some days go into the hard parts." />
+          </div>
         </Inset>
       </div>
       <SatisfactionPicker value={satisfaction} onChange={setSatisfaction} />

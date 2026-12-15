@@ -353,6 +353,43 @@ html {
   box-shadow: var(--shadow-card);
 }
 
+/* For a list that scrolls inside a page. Its scrollbar is a thin one that only shows under the pointer, and the list fades out
+   at an edge with more behind it: both fades follow the scroll position. Give it a height to stay within. */
+@utility ghost-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 200ms ease-out;
+
+  &:hover,
+  &:focus-within {
+    scrollbar-color: color-mix(in srgb, var(--color-muted-foreground) 40%, transparent) transparent;
+  }
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+    /* Scrolling is the clock, but without a duration the build writes 0s, and that is over before it starts. */
+    animation: fade-top 1ms linear both, fade-bottom 1ms linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0 2.5rem, calc(100% - 2.5rem) 100%;
+  }
+}
+@property --fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes fade-top {
+  to { --fade-top: 2.5rem; }
+}
+@keyframes fade-bottom {
+  from { --fade-bottom: 2.5rem; }
+}
+
 /* The light of the hour on a pane: it comes from the left in the morning and from the right by night. The part of the day is
    set with data-sky, around it. */
 @utility sky-wash {
