@@ -3,8 +3,8 @@ import type { CheckIn, Task } from '@/lib/api';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
 import { askedNow, averageSatisfaction, partOfDay } from '@/lib/checkIn';
 import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
-import { byDay, findChanges } from '@/lib/changelog';
-import { describeCommit, parseCommits } from '@/lib/commits';
+import { byDay, countChanges, findChanges } from '@/lib/changelog';
+import { byRepo, describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
 import { actorLabel, filterTasks, moveTask, nextSort, NO_FILTER, sortTasks, tasksIn, type SortColumn } from '@/lib/tasks';
@@ -103,15 +103,29 @@ describe('changelog', () => {
       [null, 'C', 'C_c1'],
     ]);
   });
+
+  it('counts the changes, not their tasks', () => {
+    expect(countChanges(findChanges(tasks, ''))).toBe(5);
+    expect(countChanges([])).toBe(0);
+  });
 });
 
 describe('commits', () => {
   it.each([
-    ['a1b2c3d4e5f6', 'a1b2c3d', null],
-    ['web.app@a1b2c3d', 'web.app@a1b2c3d', null],
-    ['acme/web@a1b2c3d4e5f6', 'web@a1b2c3d', 'https://github.com/acme/web/commit/a1b2c3d4e5f6'],
-  ])('shows %s short, and opens it when the owner is known', (commit, label, url) => {
-    expect(describeCommit(commit)).toEqual({ label, url });
+    ['a1b2c3d4e5f6', null, 'a1b2c3d', null],
+    ['web.app@a1b2c3d', 'web.app', 'a1b2c3d', null],
+    ['acme/web@a1b2c3d4e5f6', 'web', 'a1b2c3d', 'https://github.com/acme/web/commit/a1b2c3d4e5f6'],
+  ])('shows %s short, and opens it when the owner is known', (commit, repo, hash, url) => {
+    expect(describeCommit(commit)).toEqual({ commit, repo, hash, url });
+  });
+
+  it('puts commits of the same repository together, in the order they were logged', () => {
+    const grouped = byRepo(['acme/web@a1b2c3d', 'docs@c0ffee1', '0f9e8d7', 'acme/web@b2c3d4e']);
+    expect(grouped.map(({ repo, commits }) => [repo, ...commits.map(({ hash }) => hash)])).toEqual([
+      ['web', 'a1b2c3d', 'b2c3d4e'],
+      ['docs', 'c0ffee1'],
+      [null, '0f9e8d7'],
+    ]);
   });
 
   it('reads several, however they are kept apart', () => {

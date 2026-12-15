@@ -1,11 +1,21 @@
 const COMMIT = /^(?:(?:([\w.-]+)\/)?([\w.-]+)@)?([0-9a-f]+)$/;
 const SHORT_HASH = 7;
 
-/** A commit as it is shown, and where it opens when its repository is known to be on GitHub. */
-export function describeCommit(commit: string): { label: string; url: string | null } {
-  const [, owner, repo, hash = commit] = commit.match(COMMIT) ?? [];
-  const short = hash.slice(0, SHORT_HASH);
-  return { label: repo ? `${repo}@${short}` : short, url: owner ? `https://github.com/${owner}/${repo}/commit/${hash}` : null };
+/** `commit` is as it was logged, `hash` as it is shown. It has a `url` when its repository is known to be on GitHub. */
+export type Commit = { commit: string; repo: string | null; hash: string; url: string | null };
+/** Null for the commits that don't say where they are. */
+export type RepoCommits = { repo: string | null; commits: Commit[] };
+
+export function describeCommit(commit: string): Commit {
+  const [, owner, repo = null, hash = commit] = commit.match(COMMIT) ?? [];
+  return { commit, repo, hash: hash.slice(0, SHORT_HASH), url: owner ? `https://github.com/${owner}/${repo}/commit/${hash}` : null };
+}
+
+/** Commits under the repository they are in, both in the order they were logged. */
+export function byRepo(commits: string[]): RepoCommits[] {
+  const described = commits.map(describeCommit);
+  const repos = [...new Set(described.map(({ repo }) => repo))];
+  return repos.map((repo) => ({ repo, commits: described.filter((commit) => commit.repo === repo) }));
 }
 
 /** Commits as they are typed: apart by spaces, commas or both. */

@@ -33,3 +33,5 @@ export function byDay(changes: TaskChanges[]): DayChanges[] {
     changes: changes.map(({ task, entries }) => ({ task, entries: entries.filter((entry) => entry.date === date) })).filter(({ entries }) => entries.length > 0),
   }));
 }
+
+export const countChanges = (changes: TaskChanges[]) => changes.reduce((sum, { entries }) => sum + entries.length, 0);

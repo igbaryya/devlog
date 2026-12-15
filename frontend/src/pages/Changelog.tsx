@@ -12,7 +12,7 @@ import { useProject } from '@/hooks/useProject';
 import { useStoredView } from '@/hooks/useStoredView';
 import { useTasks, type TaskActions } from '@/hooks/useTasks';
 import type { ChangelogEntry, Task } from '@/lib/api';
-import { byDay, datedByline, findChanges, type TaskChanges } from '@/lib/changelog';
+import { byDay, countChanges, datedByline, findChanges, type TaskChanges } from '@/lib/changelog';
 import { actorLabel } from '@/lib/tasks';
 import { dayName, formatLongDay } from '@/lib/time';
 
@@ -38,7 +38,7 @@ export function Changelog() {
     <>
       <Page
         title="Changelog"
-        width="max-w-4xl"
+        width="max-w-7xl"
         ownSearch
         actions={
           <>
@@ -69,7 +69,7 @@ function ByDay({ changes, ...rest }: ViewProps) {
     <div className="space-y-8">
       {byDay(changes).map(({ date, changes: onDay }) => (
         <section key={date} className="grid items-start gap-x-6 gap-y-3 md:grid-cols-[8.5rem_minmax(0,1fr)]">
-          <DayHeading date={date} />
+          <DayHeading date={date} count={countChanges(onDay)} />
           <div className="pane divide-y divide-border px-4 *:py-4">
             {onDay.map((change) => <TaskWithChanges key={change.task.id} {...change} byline={authorOf} {...rest} />)}
           </div>
@@ -79,13 +79,15 @@ function ByDay({ changes, ...rest }: ViewProps) {
   );
 }
 
-function DayHeading({ date }: { date: string | null }) {
-  if (!date) return <h2 className="text-sm text-muted-foreground md:pt-5">No date</h2>;
+function DayHeading({ date, count }: { date: string | null; count: number }) {
   return (
-    <h2 className="md:sticky md:top-0 md:pt-4">
-      <span className="block text-sm text-muted-foreground">{dayName(date)}</span>
-      <span className="block font-serif text-xl leading-tight font-semibold tracking-tight">{formatLongDay(date)}</span>
-    </h2>
+    <div className="md:sticky md:top-0 md:pt-4">
+      <h2>
+        <span className="block text-sm text-muted-foreground">{date ? dayName(date) : 'No date'}</span>
+        {date && <span className="block font-serif text-xl leading-tight font-semibold tracking-tight">{formatLongDay(date)}</span>}
+      </h2>
+      <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">{count} {count === 1 ? 'change' : 'changes'}</p>
+    </div>
   );
 }
 
