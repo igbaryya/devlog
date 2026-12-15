@@ -12,7 +12,7 @@ import { listTasks, type TaskView } from './tasks';
 
 /**
  * Everything written in a project, cut into passages: one bullet or paragraph of a journal entry, or the title, one
- * description block or one subtask of a task. A passage is about one thing, so words found together in one belong together.
+ * description block, one subtask or one changelog entry of a task. A passage is about one thing, so words found together in one belong together.
  */
 
 /** What a search result is: a day of the journal, or a task. */
@@ -94,11 +94,13 @@ function entryPassages({ date, content }: JournalEntry): Passage[] {
   return placedPassages(content).map((passage) => toPassage(document, passage));
 }
 
-function taskPassages({ id, title, status, priority, created, updated, description, subtasks }: TaskView): Passage[] {
+function taskPassages({ id, title, status, priority, created, updated, description, subtasks, changelog }: TaskView): Passage[] {
   const document: SearchDocument = { kind: 'task', id, date: updated ? localDate(new Date(updated)) : created, task: { title, status, priority } };
   return [
     { ...toPassage(document, { section: null, text: title }), lead: title },
     ...placedPassages(description).map((passage) => toPassage(document, passage)),
     ...subtasks.map((subtask) => toPassage(document, { section: 'Subtasks', text: subtask.title })),
+    // With its commits, so that a hash leads to the task it was for.
+    ...changelog.map(({ text, commits }) => toPassage(document, { section: 'Changelog', text: [text, ...commits].join(' ') })),
   ];
 }

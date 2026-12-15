@@ -114,6 +114,20 @@ describe('projects', () => {
     expect((await send('PUT', '/projects/devlog/words', { words: [['Jenkins', '...']] })).statusCode).toBe(400);
   });
 
+  it('adds, changes and deletes an entry in a task\'s changelog', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    await send('POST', '/projects/devlog/tasks', { title: 'Build the board' });
+    const url = '/projects/devlog/tasks/DEV-001/changelog';
+    const added = await send('POST', url, { text: 'Cards can be dragged', commits: ['https://github.com/acme/web/commit/a1b2c3d'] });
+    expect(added.statusCode).toBe(201);
+    expect(added.json().changelog).toMatchObject([{ id: 'DEV-001_c1', by: 'you', commits: ['acme/web@a1b2c3d'] }]);
+
+    expect((await send('PATCH', `${url}/DEV-001_c1`, { commits: [] })).json().changelog).toMatchObject([{ text: 'Cards can be dragged', commits: [] }]);
+    expect((await send('POST', url, { text: 'x', commits: ['nope'] })).statusCode).toBe(400);
+    expect((await send('DELETE', `${url}/DEV-001_c1`)).json().changelog).toEqual([]);
+    expect((await send('DELETE', `${url}/DEV-001_c1`)).statusCode).toBe(404);
+  });
+
   it('says which file to fix when its frontmatter is broken', async () => {
     await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
     fs.writeFileSync(path.join(dataDir, 'projects/devlog/project.md'), '---\nname: "unclosed\n---\n');

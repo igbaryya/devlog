@@ -1,5 +1,6 @@
 import { TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } from '../schemas/tasks';
 import { dumpYaml, normalizeText, parseDocument, parseYaml, renderDocument, type Metadata } from '../storage/frontmatter';
+import { DEVELOPER } from '../utils/actor';
 import { unreadable } from '../utils/errors';
 
 /**
@@ -11,6 +12,18 @@ export interface Subtask {
   id: string;
   title: string;
   done: boolean;
+}
+
+/** Something that was changed for a task, and where to find it in the code. */
+export interface ChangelogEntry {
+  id: string;
+  /** The day of the change. Null for one typed into the file by hand. */
+  date: string | null;
+  /** Who wrote it last: the developer, or the name of an agent. */
+  by: string;
+  text: string;
+  /** Each as a1b2c3d, repo@a1b2c3d or owner/repo@a1b2c3d. */
+  commits: string[];
 }
 
 export interface Task {
@@ -26,6 +39,10 @@ export interface Task {
   subtasks: Subtask[];
   /** The number the next subtask gets; it only grows, so a deleted subtask's ID is never handed out again. */
   nextSubtask: number;
+  /** Oldest first. */
+  changelog: ChangelogEntry[];
+  /** The number the next changelog entry gets; it only grows as well. */
+  nextChange: number;
   /** Frontmatter fields DevLog doesn't know, kept as they are. */
   extra: Metadata;
 }
@@ -41,8 +58,14 @@ const TASK_BLOCK = /^---\n((?:[A-Za-z_]+:.*\n|[ \t]+.*\n|- .*\n)*?id: \S+-\d+ *\
 const LOOKS_LIKE_METADATA = /^---\n(?=[A-Za-z_]+:)/gm;
 const SUBTASKS_HEADING = /^## Subtasks *$/;
 const SUBTASK = /^- \[([ xX])\] (?:(\S+_s\d+) - )?(.+)$/;
+const CHANGELOG_HEADING = /^## Changelog *$/;
+/** ID, day, who, commits, then the text, which may have a | of its own. A line typed by hand is only text. */
+const CHANGE = /^- (?:(\S+_c\d+) \| (\S+) \| ([^|]+) \| ([^|]+) \| )?(.+)$/;
+/** Stands where an entry has no day or no commits. */
+const NONE = '-';
 
 export const subtaskId = (taskId: string, number: number) => `${taskId}_s${number}`;
+export const changelogEntryId = (taskId: string, number: number) => `${taskId}_c${number}`;
 
 const trailingNumber = (id: string) => Number(id.match(/(\d+)$/)?.[1] ?? 0);
 
@@ -61,13 +84,11 @@ export function parseTasks(text: string, file: string): TaskFile {
 }
 
 function toTask(data: Metadata, body: string, file: string): Task {
-  const { id, title, status, priority, created, updated, due, completed, next_subtask, ...extra } = data;
+  const { id, title, status, priority, created, updated, due, completed, next_subtask, next_change, ...extra } = data;
   const taskId = String(id);
-  const { description, items } = splitBody(body);
-  const numbered = items.flatMap((item) => item.id ?? []);
-  let nextSubtask = nextAfter(next_subtask, numbered);
-  // A subtask typed into the file by hand has no ID yet.
-  const subtasks = items.map((item) => ({ ...item, id: item.id ?? subtaskId(taskId, nextSubtask++) }));
+  const { description, items, changes } = splitBody(body);
+  const subtasks = withIds(items, next_subtask, (number) => subtaskId(taskId, number));
+  const changelog = withIds(changes, next_change, (number) => changelogEntryId(taskId, number));
 
   return {
     id: taskId,
@@ -79,10 +100,19 @@ function toTask(data: Metadata, body: string, file: string): Task {
     updated: updated ? String(updated) : null,
     due: due ? String(due) : null,
     completed: completed ? String(completed) : null,
-    subtasks,
-    nextSubtask,
+    subtasks: subtasks.items,
+    nextSubtask: subtasks.next,
+    changelog: changelog.items,
+    nextChange: changelog.next,
     extra,
   };
+}
+
+/** A line typed into the file by hand has no ID yet: it gets the next free one. */
+function withIds<T extends { id: string | null }>(items: T[], stored: unknown, toId: (number: number) => string) {
+  let next = nextAfter(stored, items.flatMap((item) => item.id ?? []));
+  const numbered = items.map((item) => ({ ...item, id: item.id ?? toId(next++) }));
+  return { items: numbered, next };
 }
 
 function oneOf<T extends string>(allowed: readonly T[], value: unknown, what: string, file: string): T {
@@ -91,20 +121,27 @@ function oneOf<T extends string>(allowed: readonly T[], value: unknown, what: st
 }
 
 type Item = { id: string | null; title: string; done: boolean };
+type Change = Omit<ChangelogEntry, 'id'> & { id: string | null };
 
-/** The description, and the checklist under the last "Subtasks" heading. */
-function splitBody(body: string): { description: string; items: Item[] } {
-  const lines = body.split('\n');
-  const heading = lines.findLastIndex((line) => SUBTASKS_HEADING.test(line));
-  const after = heading === -1 ? [] : lines.slice(heading + 1).filter((line) => line.trim());
-  const isChecklist = heading !== -1 && after.every((line) => SUBTASK.test(line));
+/** The description, and the two lists DevLog keeps after it. */
+function splitBody(body: string): { description: string; items: Item[]; changes: Change[] } {
+  const log = takeList(body.split('\n'), CHANGELOG_HEADING, CHANGE);
+  const checklist = takeList(log.before, SUBTASKS_HEADING, SUBTASK);
 
-  const description = (isChecklist ? lines.slice(0, heading) : lines)
+  const description = checklist.before
     .join('\n')
     .replace(/^# .*(?:\n+|$)/, '')
     .replace(/^## Description *(?:\n+|$)/, '')
     .trim();
-  return { description, items: isChecklist ? after.map(toItem) : [] };
+  return { description, items: checklist.list.map(toItem), changes: log.list.map(toChange) };
+}
+
+/** The list that ends a text, under the last heading by its name. With anything else under it, it is part of what was written before. */
+function takeList(lines: string[], heading: RegExp, item: RegExp): { before: string[]; list: string[] } {
+  const at = lines.findLastIndex((line) => heading.test(line));
+  const list = at === -1 ? [] : lines.slice(at + 1).filter((line) => line.trim());
+  const isList = at !== -1 && list.every((line) => item.test(line));
+  return isList ? { before: lines.slice(0, at), list } : { before: lines, list: [] };
 }
 
 function toItem(line: string): Item {
@@ -112,23 +149,36 @@ function toItem(line: string): Item {
   return { id: id ?? null, title: title.trim(), done: mark !== ' ' };
 }
 
+function toChange(line: string): Change {
+  const [, id, date = NONE, by = DEVELOPER, commits = NONE, text] = line.match(CHANGE)!;
+  return { id: id ?? null, date: date === NONE ? null : date, by: by.trim(), text: text.trim(), commits: commits.trim() === NONE ? [] : commits.split(',').map((commit) => commit.trim()) };
+}
+
 export function renderTasks(project: string, { next, tasks }: TaskFile): string {
   return [renderDocument({ project, next }, '# Tasks'), ...tasks.map(renderTask)].join('\n');
 }
 
 function renderTask(task: Task): string {
-  const { id, title, status, priority, created, updated, due, completed, nextSubtask, description, extra } = task;
-  const metadata = { id, title, status, priority, created, updated, due, completed, next_subtask: nextSubtask > 1 ? nextSubtask : null, ...extra };
-  const body = [`# ${title}`, description && `## Description\n\n${escapeMetadata(description)}`, renderSubtasks(task)].filter(Boolean).join('\n\n');
+  const { id, title, status, priority, created, updated, due, completed, nextSubtask, nextChange, description, extra } = task;
+  const metadata = { id, title, status, priority, created, updated, due, completed, next_subtask: countOf(nextSubtask), next_change: countOf(nextChange), ...extra };
+  const body = [`# ${title}`, description && `## Description\n\n${escapeMetadata(description)}`, renderSubtasks(task), renderChangelog(task)].filter(Boolean).join('\n\n');
   return `---\n${dumpYaml(metadata)}\n---\n\n${body}\n`;
 }
+
+/** Left out of the file until there is something to count. */
+const countOf = (next: number) => (next > 1 ? next : null);
 
 /** A blank line keeps `---` above a `key: value` line a horizontal rule, instead of the start of a task. */
 const escapeMetadata = (text: string) => text.replace(LOOKS_LIKE_METADATA, '---\n\n');
 
+const renderSubtasks = ({ subtasks, description }: Task) =>
+  renderList('## Subtasks', subtasks.map((s) => `- [${s.done ? 'x' : ' '}] ${s.id} - ${s.title}`), SUBTASKS_HEADING, description);
+
+const renderChangelog = ({ changelog, description }: Task) =>
+  renderList('## Changelog', changelog.map((c) => `- ${[c.id, c.date ?? NONE, c.by, c.commits.join(', ') || NONE, c.text].join(' | ')}`), CHANGELOG_HEADING, description);
+
 /** Written even when empty if the description has a heading by that name, so the description keeps its own. */
-function renderSubtasks({ subtasks, description }: Task): string {
-  if (!subtasks.length && !description.split('\n').some((line) => SUBTASKS_HEADING.test(line))) return '';
-  const items = subtasks.map((s) => `- [${s.done ? 'x' : ' '}] ${s.id} - ${s.title}`);
-  return ['## Subtasks', items.join('\n')].join('\n\n').trim();
+function renderList(title: string, lines: string[], heading: RegExp, description: string): string {
+  if (!lines.length && !description.split('\n').some((line) => heading.test(line))) return '';
+  return [title, lines.join('\n')].join('\n\n').trim();
 }

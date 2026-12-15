@@ -15,6 +15,8 @@ const task = (fields: Partial<Task> = {}): Task => ({
   completed: null,
   subtasks: [],
   nextSubtask: 1,
+  changelog: [],
+  nextChange: 1,
   extra: {},
   ...fields,
 });
@@ -27,7 +29,11 @@ describe('tasks.md', () => {
       { id: 'DEV-001_s1', title: 'Design the project switcher', done: true },
       { id: 'DEV-001_s2', title: 'Implement project navigation', done: false },
     ];
-    expect(renderTasks('devlog', { next: 2, tasks: [task({ subtasks, nextSubtask: 3 })] })).toBe(`---
+    const changelog = [
+      { id: 'DEV-001_c1', date: '2026-12-14', by: 'claude-code', text: 'The switcher opens with a key', commits: ['acme/web@a1b2c3d', 'api@0f9e8d7'] },
+      { id: 'DEV-001_c2', date: null, by: 'you', text: 'Agreed the design', commits: [] },
+    ];
+    expect(renderTasks('devlog', { next: 2, tasks: [task({ subtasks, nextSubtask: 3, changelog, nextChange: 3 })] })).toBe(`---
 project: devlog
 next: 2
 ---
@@ -41,6 +47,7 @@ status: in-progress
 priority: high
 created: 2026-12-14
 next_subtask: 3
+next_change: 3
 ---
 
 # Improve project navigation
@@ -53,6 +60,11 @@ Improve the way users navigate between projects.
 
 - [x] DEV-001_s1 - Design the project switcher
 - [ ] DEV-001_s2 - Implement project navigation
+
+## Changelog
+
+- DEV-001_c1 | 2026-12-14 | claude-code | acme/web@a1b2c3d, api@0f9e8d7 | The switcher opens with a key
+- DEV-001_c2 | - | you | - | Agreed the design
 `);
   });
 
@@ -60,11 +72,13 @@ Improve the way users navigate between projects.
     ['a rule above a key: value line', 'Before\n\n---\nid: DEV-777\n---\n\nAfter'],
     ['headings of its own', '# Big\n\n## Description\n\nNested'],
     ['a checklist under "Subtasks"', 'Plan:\n\n## Subtasks\n\n- [ ] not a real one'],
+    ['a list under "Changelog"', 'Plan:\n\n## Changelog\n\n- not a real one'],
+    ['both of those', '## Subtasks\n\n- [ ] not real\n\n## Changelog\n\n- not real either'],
     ['nothing', ''],
   ])('brings back a description with %s', (_name, description) => {
     const { tasks } = roundTrip(task({ description }), task({ id: 'DEV-002' }));
     expect(tasks).toHaveLength(2);
-    expect(tasks[0].subtasks).toEqual([]);
+    expect(tasks[0]).toMatchObject({ subtasks: [], changelog: [] });
     expect(tasks[0].description.replace(/\n+/g, '\n')).toBe(description.replace(/\n+/g, '\n'));
   });
 
@@ -78,6 +92,21 @@ Improve the way users navigate between projects.
     expect(parseTasks(`${text}\n## Subtasks\n\n- [ ] Write the docs\n`, FILE).tasks[0]).toMatchObject({
       subtasks: [{ id: 'DEV-001_s5', title: 'Write the docs', done: false }],
       nextSubtask: 6,
+    });
+  });
+
+  it('brings back a changelog, also with a | in its text and without subtasks', () => {
+    const changelog = [{ id: 'DEV-001_c4', date: '2026-12-14', by: 'claude-code', text: 'Types are a | b now - DEV-001_c9', commits: ['a1b2c3d'] }];
+    const original = task({ changelog, nextChange: 5 });
+    expect(roundTrip(original).tasks[0]).toEqual(original);
+  });
+
+  it('takes a changelog line typed by hand as the developer\'s, and leaves the subtasks alone', () => {
+    const text = renderTasks('devlog', { next: 2, tasks: [task({ subtasks: [{ id: 'DEV-001_s1', title: 'Step', done: true }], nextSubtask: 2 })] });
+    expect(parseTasks(`${text}\n## Changelog\n\n- Moved the menu\n`, FILE).tasks[0]).toMatchObject({
+      subtasks: [{ id: 'DEV-001_s1' }],
+      changelog: [{ id: 'DEV-001_c1', date: null, by: 'you', text: 'Moved the menu', commits: [] }],
+      nextChange: 2,
     });
   });
 

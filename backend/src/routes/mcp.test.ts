@@ -97,6 +97,22 @@ describe('MCP endpoint', () => {
     expect(viaRest.history.map((e: any) => e.actor)).toEqual(['devlog-test', 'devlog-test', 'devlog-test']);
   });
 
+  it('logs what changed for a task, with its commits, and finds the task by one of them', async () => {
+    const entry = { text: 'Every action has a key', commits: ['acme/web@a1b2c3d'] };
+    const { task } = (await call('create_changelog_entry', { project: 'devlog', taskId: 'DEV-001', ...entry })).structuredContent;
+    expect(task.changelog).toMatchObject([{ id: 'DEV-001_c1', by: 'devlog-test', ...entry }]);
+    expect((await call('update_changelog_entry', { project: 'devlog', taskId: 'DEV-001', id: 'DEV-001_c1', commits: [...entry.commits, 'api@0f9e8d7'] })).isError).toBeUndefined();
+
+    const found = (await call('search', { project: 'devlog', q: '0f9e8d7' })).structuredContent;
+    expect(found).toMatchObject({ results: [{ id: 'DEV-001', passages: [{ section: 'Changelog' }] }], corrected: [] });
+    expect((await call('get_context', { project: 'devlog' })).structuredContent.openTasks[0]).not.toHaveProperty('changelog');
+    expect((await call('list_tasks', { project: 'devlog' })).structuredContent.tasks[0]).not.toHaveProperty('changelog');
+
+    const refused = await call('create_changelog_entry', { project: 'devlog', taskId: 'DEV-001', text: 'x', commits: ['the last one'] });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toContain('expected a commit such as a1b2c3d');
+  });
+
   it('finds passages by other words, and reads a name the agent replaced under both', async () => {
     const { revision } = (await call('get_journal', { project: 'devlog' })).structuredContent.entry;
     const written = await call('write_journal', {

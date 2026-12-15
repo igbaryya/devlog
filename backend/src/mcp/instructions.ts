@@ -10,7 +10,7 @@ How:
 1. list_projects with cwd set to the folder you work in. If match is null, this folder isn't journaled: stop, and don't bring it up.
 2. get_context for that project: today's entry, the last one, and the tasks.
 3. write_journal: creates today's entry, or updates the sections you send. One entry per day, so rework the sections to cover the whole day instead of adding a log line per session.
-4. Tasks: update the ones this work moved. Work that was put off or agreed for later gets a task, unless one already covers it. Nothing else does: no tasks for ideas you only thought of yourself or for what you just finished.
+4. Tasks: update the ones this work moved, and log what you changed for them, with the commits, through create_changelog_entry. Work that was put off or agreed for later gets a task, unless one already covers it. Nothing else does: no tasks for ideas you only thought of yourself or for what you just finished.
 
 Writing the journal: first person, as the developer, in plain English, about the story of the day: what got done, what was hard, what was decided and why, what is next. Someone who has never seen the code should follow it. No file names, commands, commits, code or lists of changes.
 

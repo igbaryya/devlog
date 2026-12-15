@@ -1,17 +1,20 @@
-import type { CreateTaskInput, ListTasksInput, TaskStatus, UpdateSubtaskInput, UpdateTaskInput } from '../schemas/tasks';
+import { isDeepStrictEqual } from 'util';
+import type { CreateChangelogEntryInput, CreateTaskInput, ListTasksInput, TaskStatus, UpdateChangelogEntryInput, UpdateSubtaskInput, UpdateTaskInput } from '../schemas/tasks';
 import { tasksFile } from '../storage/paths';
 import type { Store } from '../storage/store';
-import type { Actor } from '../utils/actor';
+import { DEVELOPER, type Actor } from '../utils/actor';
 import { localDate } from '../utils/dates';
 import { badRequest, conflict, notFound } from '../utils/errors';
 import { fingerprint } from '../utils/hash';
 import { readHistory, recordHistory, type TaskEvent } from './history';
 import { getProject, taskPrefix } from './projects';
-import { parseTasks, renderTasks, subtaskId, type Subtask, type Task, type TaskFile } from './tasksText';
+import { changelogEntryId, parseTasks, renderTasks, subtaskId, type ChangelogEntry, type Subtask, type Task, type TaskFile } from './tasksText';
 
 /** A task as the portal and agents see it. `revision` covers the title and description: the parts where an overwrite loses words. */
-export type TaskView = Omit<Task, 'nextSubtask' | 'extra'> & { revision: string };
+export type TaskView = Omit<Task, 'nextSubtask' | 'nextChange' | 'extra'> & { revision: string };
 export type TaskDetails = TaskView & { history: TaskEvent[] };
+/** A task among others, as agents list them. The changelog only grows, so they read it on the task itself. */
+export type TaskSummary = Omit<TaskView, 'changelog'>;
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
   backlog: 'Backlog',
@@ -25,9 +28,11 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
 const revisionOf = (task: Task) => fingerprint(`${task.title}\n${task.description}`);
 
 function toView(task: Task): TaskView {
-  const { nextSubtask: _nextSubtask, extra: _extra, ...fields } = task;
+  const { nextSubtask: _nextSubtask, nextChange: _nextChange, extra: _extra, ...fields } = task;
   return { ...fields, revision: revisionOf(task) };
 }
+
+export const toSummary = ({ changelog: _changelog, ...task }: TaskView): TaskSummary => task;
 
 async function readTasks(store: Store, slug: string): Promise<TaskFile> {
   await getProject(store, slug);
@@ -92,6 +97,8 @@ export function createTask(store: Store, slug: string, input: CreateTaskInput, a
       completed: fields.status === 'done' ? now : null,
       subtasks: subtasks.map((title, i) => ({ id: subtaskId(id, i + 1), title, done: false })),
       nextSubtask: subtasks.length + 1,
+      changelog: [],
+      nextChange: 1,
       extra: {},
     };
     file.next += 1;
@@ -167,6 +174,16 @@ export function deleteTask(store: Store, slug: string, id: string, actor: Actor)
   });
 }
 
+/** Changes to what a task holds answer with the whole task, which is what the portal shows them in. */
+function changeParts(store: Store, slug: string, taskId: string, actor: Actor, change: (task: Task) => string[]): Promise<TaskView> {
+  return changeTasks(store, slug, actor, (file) => {
+    const task = findTask(file, taskId);
+    const events = change(task);
+    if (events.length) touch(task);
+    return { taskId, events, result: toView(task) };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Subtasks
 // ---------------------------------------------------------------------------
@@ -177,18 +194,8 @@ function findSubtask(task: Task, id: string): Subtask {
   return subtask;
 }
 
-/** Subtask changes answer with the whole task, which is what the portal shows them in. */
-function changeSubtasks(store: Store, slug: string, taskId: string, actor: Actor, change: (task: Task) => string[]): Promise<TaskView> {
-  return changeTasks(store, slug, actor, (file) => {
-    const task = findTask(file, taskId);
-    const events = change(task);
-    if (events.length) touch(task);
-    return { taskId, events, result: toView(task) };
-  });
-}
-
 export function createSubtask(store: Store, slug: string, taskId: string, title: string, actor: Actor): Promise<TaskView> {
-  return changeSubtasks(store, slug, taskId, actor, (task) => {
+  return changeParts(store, slug, taskId, actor, (task) => {
     const subtask = { id: subtaskId(taskId, task.nextSubtask), title, done: false };
     task.nextSubtask += 1;
     task.subtasks.push(subtask);
@@ -197,7 +204,7 @@ export function createSubtask(store: Store, slug: string, taskId: string, title:
 }
 
 export function updateSubtask(store: Store, slug: string, taskId: string, id: string, patch: UpdateSubtaskInput, actor: Actor): Promise<TaskView> {
-  return changeSubtasks(store, slug, taskId, actor, (task) => {
+  return changeParts(store, slug, taskId, actor, (task) => {
     const subtask = findSubtask(task, id);
     const events = [
       patch.title !== undefined && patch.title !== subtask.title && `Renamed subtask “${subtask.title}” to “${patch.title}”`,
@@ -209,9 +216,56 @@ export function updateSubtask(store: Store, slug: string, taskId: string, id: st
 }
 
 export function deleteSubtask(store: Store, slug: string, taskId: string, id: string, actor: Actor): Promise<TaskView> {
-  return changeSubtasks(store, slug, taskId, actor, (task) => {
+  return changeParts(store, slug, taskId, actor, (task) => {
     const subtask = findSubtask(task, id);
     task.subtasks = task.subtasks.filter((s) => s !== subtask);
     return [`Deleted subtask “${subtask.title}”`];
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Changelog
+// ---------------------------------------------------------------------------
+
+function findChangelogEntry(task: Task, id: string): ChangelogEntry {
+  const entry = task.changelog.find((c) => c.id === id);
+  if (!entry) throw notFound(`Changelog entry ${id}`);
+  return entry;
+}
+
+/** What the developer wrote is theirs, as in the journal. */
+function assertMayChange(entry: ChangelogEntry, actor: Actor) {
+  if (actor.source === 'mcp' && entry.by === DEVELOPER) throw conflict(`The developer wrote ${entry.id}. Leave it as it is, and add an entry of your own if something is missing`);
+}
+
+const describeEntry = ({ text, commits }: Pick<ChangelogEntry, 'text' | 'commits'>) => `“${text}”${commits.length ? ` (${commits.join(', ')})` : ''}`;
+
+export function createChangelogEntry(store: Store, slug: string, taskId: string, input: CreateChangelogEntryInput, actor: Actor): Promise<TaskView> {
+  const { text, commits, date = localDate() } = input;
+  return changeParts(store, slug, taskId, actor, (task) => {
+    const entry = { id: changelogEntryId(taskId, task.nextChange), date, by: actor.name, text, commits };
+    task.nextChange += 1;
+    task.changelog.push(entry);
+    return [`Added to the changelog: ${describeEntry(entry)}`];
+  });
+}
+
+export function updateChangelogEntry(store: Store, slug: string, taskId: string, id: string, patch: UpdateChangelogEntryInput, actor: Actor): Promise<TaskView> {
+  return changeParts(store, slug, taskId, actor, (task) => {
+    const entry = findChangelogEntry(task, id);
+    assertMayChange(entry, actor);
+    const edited = { ...entry, ...patch };
+    if (isDeepStrictEqual(edited, entry)) return [];
+    Object.assign(entry, edited, { by: actor.name });
+    return [`Edited the changelog: ${describeEntry(entry)}`];
+  });
+}
+
+export function deleteChangelogEntry(store: Store, slug: string, taskId: string, id: string, actor: Actor): Promise<TaskView> {
+  return changeParts(store, slug, taskId, actor, (task) => {
+    const entry = findChangelogEntry(task, id);
+    assertMayChange(entry, actor);
+    task.changelog = task.changelog.filter((c) => c !== entry);
+    return [`Deleted from the changelog: ${describeEntry(entry)}`];
   });
 }

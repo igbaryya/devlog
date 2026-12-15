@@ -5,7 +5,7 @@ import { getCheckIn, type CheckIn } from './checkIns';
 import { getEntryForAgent, latestEntry, type AgentJournalEntry, type JournalEntry } from './journal';
 import { recentlyDone } from './overview';
 import { getProject, type Project } from './projects';
-import { listTasks, type TaskView } from './tasks';
+import { listTasks, toSummary, type TaskSummary } from './tasks';
 
 const DONE_WINDOW_DAYS = 7;
 
@@ -17,8 +17,8 @@ export interface AgentContext {
   previousEntry: JournalEntry | null;
   /** The developer's own plan for today and, by the evening, how it went. Theirs alone: agents read it, never write it. */
   checkIn: CheckIn | null;
-  openTasks: TaskView[];
-  recentlyDone: TaskView[];
+  openTasks: TaskSummary[];
+  recentlyDone: TaskSummary[];
 }
 
 export async function getContext(store: Store, slug: string): Promise<AgentContext> {
@@ -36,7 +36,7 @@ export async function getContext(store: Store, slug: string): Promise<AgentConte
     journal,
     previousEntry,
     checkIn,
-    openTasks: tasks.filter((task) => task.status !== 'done'),
-    recentlyDone: recentlyDone(tasks, daysAgo(DONE_WINDOW_DAYS).toISOString()),
+    openTasks: tasks.filter((task) => task.status !== 'done').map(toSummary),
+    recentlyDone: recentlyDone(tasks, daysAgo(DONE_WINDOW_DAYS).toISOString()).map(toSummary),
   };
 }

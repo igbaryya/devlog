@@ -3,12 +3,36 @@ import { z, ZodError } from 'zod';
 import { agentJournalSchema, dateSchema } from '../schemas/journal';
 import { agentNamesSchema, slugSchema } from '../schemas/projects';
 import { searchSchema } from '../schemas/search';
-import { createSubtaskSchema, createTaskSchema, listTasksSchema, subtaskIdSchema, taskIdSchema, updateSubtaskSchema, updateTaskSchema } from '../schemas/tasks';
+import {
+  changelogEntryIdSchema,
+  createChangelogEntrySchema,
+  createSubtaskSchema,
+  createTaskSchema,
+  listTasksSchema,
+  subtaskIdSchema,
+  taskIdSchema,
+  updateChangelogEntrySchema,
+  updateSubtaskSchema,
+  updateTaskSchema,
+} from '../schemas/tasks';
 import { getContext } from '../services/context';
 import { getEntryForAgent, writeEntryAsAgent } from '../services/journal';
 import { listProjects, matchProject } from '../services/projects';
 import { search, type SearchResult, type SearchResults } from '../services/search';
-import { createSubtask, createTask, deleteSubtask, deleteTask, getTask, listTasks, updateSubtask, updateTask } from '../services/tasks';
+import {
+  createChangelogEntry,
+  createSubtask,
+  createTask,
+  deleteChangelogEntry,
+  deleteSubtask,
+  deleteTask,
+  getTask,
+  listTasks,
+  toSummary,
+  updateChangelogEntry,
+  updateSubtask,
+  updateTask,
+} from '../services/tasks';
 import { learnWords } from '../services/words';
 import type { Store } from '../storage/store';
 import { agentActor } from '../utils/actor';
@@ -29,6 +53,7 @@ type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent
 const project = slugSchema.describe('Project slug, from list_projects');
 const taskShape = { project, id: taskIdSchema };
 const subtaskShape = { project, taskId: taskIdSchema, id: subtaskIdSchema };
+const changelogShape = { project, taskId: taskIdSchema, id: changelogEntryIdSchema };
 
 function ok(data: Record<string, unknown>): ToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data };
@@ -58,6 +83,7 @@ export function buildMcpServer(store: Store, agent: string | null): McpServer {
   registerJournalTools(server, store, agent);
   registerTaskTools(server, store, agent);
   registerSubtaskTools(server, store, agent);
+  registerChangelogTools(server, store, agent);
   return server;
 }
 
@@ -132,12 +158,12 @@ function registerTaskTools(server: McpServer, store: Store, agent: string | null
   server.registerTool(
     'list_tasks',
     { description: 'List tasks in board order, optionally by status, priority or exact words. To find one by what it is about, use search.', inputSchema: { project, ...listTasksSchema.shape } },
-    tool(async ({ project: slug, ...filter }: InProject & Record<string, unknown>) => ({ tasks: await listTasks(store, slug, listTasksSchema.parse(filter)) }))
+    tool(async ({ project: slug, ...filter }: InProject & Record<string, unknown>) => ({ tasks: (await listTasks(store, slug, listTasksSchema.parse(filter))).map(toSummary) }))
   );
 
   server.registerTool(
     'get_task',
-    { description: 'One task with its description, subtasks, revision and history.', inputSchema: taskShape },
+    { description: 'One task with its description, subtasks, changelog, revision and history.', inputSchema: taskShape },
     tool(async ({ project: slug, id }: InProject & { id: string }) => ({ task: await getTask(store, slug, id) }))
   );
 
@@ -193,6 +219,39 @@ function registerSubtaskTools(server: McpServer, store: Store, agent: string | n
     { description: 'Delete a subtask. Its ID is never used again.', inputSchema: subtaskShape },
     tool(async ({ project: slug, taskId, id }: InProject & { taskId: string; id: string }) => ({
       task: await deleteSubtask(store, slug, taskId, id, agentActor(agent)),
+    }))
+  );
+}
+
+function registerChangelogTools(server: McpServer, store: Store, agent: string | null) {
+  server.registerTool(
+    'create_changelog_entry',
+    {
+      description:
+        "Add a line to a task's changelog: what is different now, with the commits it is in. One entry per change, not per commit: a change that took several commits, or several repositories, lists them all. Read the task first if you may have logged it already. Answers with the whole task.",
+      inputSchema: { project, taskId: taskIdSchema, ...createChangelogEntrySchema.shape },
+    },
+    tool(async ({ project: slug, taskId, ...input }: InProject & { taskId: string } & Record<string, unknown>) => ({
+      task: await createChangelogEntry(store, slug, taskId, createChangelogEntrySchema.parse(input), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'update_changelog_entry',
+    {
+      description: 'Correct a changelog entry, or add the commits that came after it: commits is the complete new list. An entry the developer wrote stays as it is.',
+      inputSchema: { ...changelogShape, ...updateChangelogEntrySchema.shape },
+    },
+    tool(async ({ project: slug, taskId, id, ...patch }: InProject & { taskId: string; id: string } & Record<string, unknown>) => ({
+      task: await updateChangelogEntry(store, slug, taskId, id, updateChangelogEntrySchema.parse(patch), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'delete_changelog_entry',
+    { description: 'Delete a changelog entry made by mistake. Its ID is never used again.', inputSchema: changelogShape },
+    tool(async ({ project: slug, taskId, id }: InProject & { taskId: string; id: string }) => ({
+      task: await deleteChangelogEntry(store, slug, taskId, id, agentActor(agent)),
     }))
   );
 }

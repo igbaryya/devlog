@@ -29,7 +29,7 @@ export function filterTasks(tasks: Task[], { search, priority, status }: TaskFil
   return tasks.filter((task) => {
     if (priority && task.priority !== priority) return false;
     if (status && task.status !== status) return false;
-    const text = [task.id, task.title, task.description, ...task.subtasks.map((s) => s.title)].join(' ').toLowerCase();
+    const text = [task.id, task.title, task.description, ...task.subtasks.map((s) => s.title), ...task.changelog.flatMap((c) => [c.text, ...c.commits])].join(' ').toLowerCase();
     return words.every((word) => text.includes(word));
   });
 }

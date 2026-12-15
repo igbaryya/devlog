@@ -1,15 +1,30 @@
 import { FastifyInstance } from 'fastify';
 import { projectParamsSchema } from '../schemas/projects';
 import {
+  changelogParamsSchema,
+  createChangelogEntrySchema,
   createSubtaskSchema,
   createTaskSchema,
   listTasksSchema,
   subtaskParamsSchema,
   taskParamsSchema,
+  updateChangelogEntrySchema,
   updateSubtaskSchema,
   updateTaskSchema,
 } from '../schemas/tasks';
-import { createSubtask, createTask, deleteSubtask, deleteTask, getTask, listTasks, updateSubtask, updateTask } from '../services/tasks';
+import {
+  createChangelogEntry,
+  createSubtask,
+  createTask,
+  deleteChangelogEntry,
+  deleteSubtask,
+  deleteTask,
+  getTask,
+  listTasks,
+  updateChangelogEntry,
+  updateSubtask,
+  updateTask,
+} from '../services/tasks';
 import { uiActor } from '../utils/actor';
 
 export async function tasksRoutes(fastify: FastifyInstance) {
@@ -53,5 +68,21 @@ export async function tasksRoutes(fastify: FastifyInstance) {
   fastify.delete('/projects/:slug/tasks/:id/subtasks/:subtaskId', async (request) => {
     const { slug, id, subtaskId } = subtaskParamsSchema.parse(request.params);
     return deleteSubtask(fastify.store, slug, id, subtaskId, uiActor);
+  });
+
+  fastify.post('/projects/:slug/tasks/:id/changelog', async (request, reply) => {
+    const { slug, id } = taskParamsSchema.parse(request.params);
+    const task = await createChangelogEntry(fastify.store, slug, id, createChangelogEntrySchema.parse(request.body), uiActor);
+    return reply.code(201).send(task);
+  });
+
+  fastify.patch('/projects/:slug/tasks/:id/changelog/:entryId', async (request) => {
+    const { slug, id, entryId } = changelogParamsSchema.parse(request.params);
+    return updateChangelogEntry(fastify.store, slug, id, entryId, updateChangelogEntrySchema.parse(request.body), uiActor);
+  });
+
+  fastify.delete('/projects/:slug/tasks/:id/changelog/:entryId', async (request) => {
+    const { slug, id, entryId } = changelogParamsSchema.parse(request.params);
+    return deleteChangelogEntry(fastify.store, slug, id, entryId, uiActor);
   });
 }

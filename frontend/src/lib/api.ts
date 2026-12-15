@@ -35,6 +35,18 @@ export type JournalSummary = Omit<JournalEntry, 'content' | 'revision'> & { exce
 
 export type Subtask = { id: string; title: string; done: boolean };
 
+/** Something that was changed for a task, and the commits it is in. */
+export type ChangelogEntry = {
+  id: string;
+  /** YYYY-MM-DD, or null for one typed into the file by hand. */
+  date: string | null;
+  /** 'you', or the name of the agent that wrote it. */
+  by: string;
+  text: string;
+  /** Each as a1b2c3d, repo@a1b2c3d or owner/repo@a1b2c3d. */
+  commits: string[];
+};
+
 export type Task = {
   id: string;
   title: string;
@@ -46,6 +58,8 @@ export type Task = {
   due: string | null;
   completed: string | null;
   subtasks: Subtask[];
+  /** Oldest first. */
+  changelog: ChangelogEntry[];
   /** Identifies the title and description, so an edit of either can't overwrite a newer one. */
   revision: string;
 };
@@ -59,6 +73,7 @@ export type TaskPatch = Partial<Pick<Task, 'title' | 'description' | 'status' | 
   beforeId?: string | null;
 };
 export type SubtaskPatch = Partial<Pick<Subtask, 'title' | 'done'>>;
+export type ChangelogInput = Pick<ChangelogEntry, 'text' | 'commits'>;
 
 export type Activity = { at: string; actor: string; text: string; taskId: string | null; date: string | null };
 
@@ -153,6 +168,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 const tasksPath = (slug: string, id = '') => `/projects/${slug}/tasks${id && `/${id}`}`;
 const subtasksPath = (slug: string, taskId: string, id = '') => `${tasksPath(slug, taskId)}/subtasks${id && `/${id}`}`;
+const changelogPath = (slug: string, taskId: string, id = '') => `${tasksPath(slug, taskId)}/changelog${id && `/${id}`}`;
 
 export const api = {
   projects: {
@@ -187,6 +203,11 @@ export const api = {
     create: (slug: string, taskId: string, title: string) => request<Task>(subtasksPath(slug, taskId), json('POST', { title })),
     update: (slug: string, taskId: string, id: string, body: SubtaskPatch) => request<Task>(subtasksPath(slug, taskId, id), json('PATCH', body)),
     remove: (slug: string, taskId: string, id: string) => request<Task>(subtasksPath(slug, taskId, id), { method: 'DELETE' }),
+  },
+  changelog: {
+    create: (slug: string, taskId: string, body: ChangelogInput) => request<Task>(changelogPath(slug, taskId), json('POST', body)),
+    update: (slug: string, taskId: string, id: string, body: ChangelogInput) => request<Task>(changelogPath(slug, taskId, id), json('PATCH', body)),
+    remove: (slug: string, taskId: string, id: string) => request<Task>(changelogPath(slug, taskId, id), { method: 'DELETE' }),
   },
   search: (slug: string, q: string, kind?: SearchKind) => request<SearchResults>(`/projects/${slug}/search?${new URLSearchParams({ q, ...(kind && { kind }) })}`),
   settings: () => request<Settings>('/settings'),

@@ -61,9 +61,10 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | `get_context` | Today's entry, the one before it, your check-in for today, open tasks, and tasks finished in the last week |
 | `get_journal` / `write_journal` | Read a day's entry; create it, or rework the sections that changed |
 | `search` | Passages in the journal and tasks, by what they are about |
-| `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its history |
+| `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its changelog and history |
 | `create_task` / `update_task` / `delete_task` | Tasks |
 | `create_subtask` / `update_subtask` / `delete_subtask` | Subtasks |
+| `create_changelog_entry` / `update_changelog_entry` / `delete_changelog_entry` | What changed for a task, with its commits |
 
 What DevLog enforces, whatever the agent does:
 
@@ -81,8 +82,23 @@ You can edit anything, in the portal or in a text editor.
 - **In the journal:** DevLog remembers which passages an agent wrote. Every other passage is yours, and an agent's update
   is refused unless it keeps yours word for word. It also can't bring back a passage you removed.
 - **In tasks:** an agent has to have read the current title and description before it can change them.
+- **In a changelog:** an agent can't change or delete an entry you wrote. One of its own that you edit becomes yours.
 - **At the same time:** if an agent writes while you are editing the same entry, your save merges the two versions by
   passage. If you both changed the same task description, the portal tells you and keeps what you typed.
+
+## Changelog
+
+Every task has a changelog: what is different now, and the commits it is in. Agents add to it as they work, and you can with
+**Add change** in the task.
+
+| A commit | In the portal |
+|---|---|
+| `a1b2c3d` | The hash |
+| `web@a1b2c3d` | The repository and the hash, for work that spans several |
+| `acme/web@a1b2c3d` | The same, and it opens on GitHub |
+| A GitHub commit link | Becomes `acme/web@a1b2c3d` |
+
+An entry can have several commits, or none. DevLog checks how a commit is written, not whether it exists.
 
 ## Search
 
@@ -97,9 +113,10 @@ You can edit anything, in the portal or in a text editor.
 | `paypal last week` | Only that week. Also `yesterday`, `november`, `3 dec`, `last 7 days`, `2026-12-03` |
 | `"build server"` | Exactly these words |
 | `SHO-001` | That task, and where it is mentioned |
+| `a1b2c3d` | The task whose changelog has that commit. The start of a hash is enough; more of it than the changelog has finds nothing |
 
-Each bullet, paragraph, task title and subtask is scored on its own, with BM25. Days and tasks that have all your words come
-first. When none has them all, the closest ones show what they lack.
+Each bullet, paragraph, task title, subtask and changelog entry is scored on its own, with BM25. Days and tasks that have
+all your words come first. When none has them all, the closest ones show what they lack.
 
 **Your own names.** The journal is in plain English, so it says "the build server" where you would look for Jenkins. The
 list of such names is in **Settings → Search words**. Agents add to it as they write, only for wordings that are really in
@@ -142,7 +159,7 @@ projects/
     project.md              name, description, code folders, names for search
     journal/2026-01-15.md   one file per day
     check-ins/2026-01-15.md your plan for the day, how it went, and how satisfied you were
-    tasks/tasks.md          every task, in board order
+    tasks/tasks.md          every task with its changelog, in board order
     tasks/history.md        what changed, when, and who did it
 trash/                      deleted projects; move a folder back to restore it
 ```

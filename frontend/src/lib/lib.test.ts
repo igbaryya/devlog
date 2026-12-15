@@ -3,12 +3,13 @@ import type { CheckIn, Task } from '@/lib/api';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
 import { askedNow, averageSatisfaction, partOfDay } from '@/lib/checkIn';
 import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
+import { describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
 import { actorLabel, filterTasks, moveTask, NO_FILTER, tasksIn } from '@/lib/tasks';
 
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
-  id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], revision: '', ...fields,
+  id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], changelog: [], revision: '', ...fields,
 });
 
 describe('tasks', () => {
@@ -30,8 +31,28 @@ describe('tasks', () => {
     expect(filterTasks([...tasks, board], { ...NO_FILTER, search: 'drag BOARD' })).toEqual([board]);
   });
 
+  it('finds a task by the commit in its changelog', () => {
+    const logged = task('E', { changelog: [{ id: 'E_c1', date: null, by: 'you', text: 'Cards can be dragged', commits: ['acme/web@a1b2c3d'] }] });
+    expect(filterTasks([...tasks, logged], { ...NO_FILTER, search: 'a1b2c3d' })).toEqual([logged]);
+  });
+
   it('names an agent readably', () => {
     expect(['you', 'claude-code'].map(actorLabel)).toEqual(['You', 'Claude Code']);
+  });
+});
+
+describe('commits', () => {
+  it.each([
+    ['a1b2c3d4e5f6', 'a1b2c3d', null],
+    ['web.app@a1b2c3d', 'web.app@a1b2c3d', null],
+    ['acme/web@a1b2c3d4e5f6', 'web@a1b2c3d', 'https://github.com/acme/web/commit/a1b2c3d4e5f6'],
+  ])('shows %s short, and opens it when the owner is known', (commit, label, url) => {
+    expect(describeCommit(commit)).toEqual({ label, url });
+  });
+
+  it('reads several, however they are kept apart', () => {
+    expect(parseCommits(' a1b2c3d, web@0f9e8d7  c0ffee1,')).toEqual(['a1b2c3d', 'web@0f9e8d7', 'c0ffee1']);
+    expect(parseCommits('')).toEqual([]);
   });
 });
 

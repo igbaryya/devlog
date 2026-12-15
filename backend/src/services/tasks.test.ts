@@ -1,9 +1,22 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTaskSchema } from '../schemas/tasks';
+import { createChangelogEntrySchema, createTaskSchema } from '../schemas/tasks';
 import type { Store } from '../storage/store';
 import { storeWithProject } from '../test/helpers';
 import { agentActor, uiActor } from '../utils/actor';
-import { createSubtask, createTask, deleteSubtask, deleteTask, getTask, listTasks, updateSubtask, updateTask } from './tasks';
+import { localDate } from '../utils/dates';
+import {
+  createChangelogEntry,
+  createSubtask,
+  createTask,
+  deleteChangelogEntry,
+  deleteSubtask,
+  deleteTask,
+  getTask,
+  listTasks,
+  updateChangelogEntry,
+  updateSubtask,
+  updateTask,
+} from './tasks';
 
 const agent = agentActor('claude-code');
 
@@ -89,5 +102,59 @@ describe('tasks', () => {
     const { history, subtasks } = await getTask(store, 'devlog', 'DEV-001');
     expect(subtasks[0].done).toBe(true);
     expect(history[0]).toMatchObject({ actor: 'you', text: 'Completed subtask “step”' });
+  });
+
+  describe('changelog', () => {
+    const log = (text: string, fields = {}, actor = agent) => createChangelogEntry(store, 'devlog', 'DEV-001', createChangelogEntrySchema.parse({ text, ...fields }), actor);
+
+    beforeEach(async () => {
+      await create('Build search');
+    });
+
+    it('keeps what changed with its commits, the day and who wrote it', async () => {
+      await log('Search finds other word forms', { commits: ['acme/web@a1b2c3d', 'api@0f9e8d7'] });
+      await log('The first sketch', { date: '2026-12-01' }, uiActor);
+      const { changelog, history } = await getTask(store, 'devlog', 'DEV-001');
+      expect(changelog).toEqual([
+        { id: 'DEV-001_c1', date: localDate(), by: 'claude-code', text: 'Search finds other word forms', commits: ['acme/web@a1b2c3d', 'api@0f9e8d7'] },
+        { id: 'DEV-001_c2', date: '2026-12-01', by: 'you', text: 'The first sketch', commits: [] },
+      ]);
+      expect(history[1].text).toBe('Added to the changelog: “Search finds other word forms” (acme/web@a1b2c3d, api@0f9e8d7)');
+    });
+
+    it('changes only what is sent, and records nothing when nothing changed', async () => {
+      await log('Search finds typos', { commits: ['a1b2c3d'] });
+      const edited = await updateChangelogEntry(store, 'devlog', 'DEV-001', 'DEV-001_c1', { text: 'Search corrects typos' }, agent);
+      expect(edited.changelog).toMatchObject([{ text: 'Search corrects typos', commits: ['a1b2c3d'] }]);
+      await updateChangelogEntry(store, 'devlog', 'DEV-001', 'DEV-001_c1', { commits: ['a1b2c3d'] }, uiActor);
+      expect(await getTask(store, 'devlog', 'DEV-001')).toMatchObject({ changelog: [{ by: 'claude-code' }], history: { length: 3 } });
+    });
+
+    it('never reuses the ID of a deleted entry', async () => {
+      await log('One');
+      await deleteChangelogEntry(store, 'devlog', 'DEV-001', 'DEV-001_c1', agent);
+      expect((await log('Two')).changelog.map((c) => c.id)).toEqual(['DEV-001_c2']);
+    });
+
+    it('lets the developer change an agent\'s entry, which is then theirs to keep', async () => {
+      await log('Search is fast');
+      await updateChangelogEntry(store, 'devlog', 'DEV-001', 'DEV-001_c1', { text: 'Search answers in 20 ms' }, uiActor);
+      await expect(updateChangelogEntry(store, 'devlog', 'DEV-001', 'DEV-001_c1', { text: 'Search is fast' }, agent)).rejects.toThrow('The developer wrote DEV-001_c1');
+      await expect(deleteChangelogEntry(store, 'devlog', 'DEV-001', 'DEV-001_c1', agent)).rejects.toThrow('The developer wrote DEV-001_c1');
+      expect((await deleteChangelogEntry(store, 'devlog', 'DEV-001', 'DEV-001_c1', uiActor)).changelog).toEqual([]);
+    });
+
+    it.each([
+      ['a1b2c3d', 'a1b2c3d'],
+      ['web@a1b2c3d', 'web@a1b2c3d'],
+      [' https://github.com/acme/web.app/commit/a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0#diff-1 ', 'acme/web.app@a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0'],
+      ['https://github.com/acme/web/pull/45/commits/a1b2c3d', 'acme/web@a1b2c3d'],
+    ])('takes the commit %j', (typed, kept) => {
+      expect(createChangelogEntrySchema.parse({ text: 'x', commits: [typed] }).commits).toEqual([kept]);
+    });
+
+    it.each(['a1b2c3', 'main', 'a/b/c@a1b2c3d', 'a1b2c3d | x', 'a1b2c3d, e4f5a6b', 'https://example.com/commit/a1b2c3d'])('refuses the commit %j', (typed) => {
+      expect(createChangelogEntrySchema.safeParse({ text: 'x', commits: [typed] }).success).toBe(false);
+    });
   });
 });

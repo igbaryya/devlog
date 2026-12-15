@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApi } from '@/hooks/useApi';
-import { api, type SubtaskPatch, type Task, type TaskInput, type TaskPatch } from '@/lib/api';
+import { api, type ChangelogInput, type SubtaskPatch, type Task, type TaskInput, type TaskPatch } from '@/lib/api';
 import { notifyError } from '@/lib/notice';
 import { moveTask } from '@/lib/tasks';
 
@@ -11,6 +11,9 @@ export type TaskActions = {
   addSubtask: (taskId: string, title: string) => Promise<boolean>;
   updateSubtask: (taskId: string, id: string, patch: SubtaskPatch) => Promise<boolean>;
   removeSubtask: (taskId: string, id: string) => Promise<boolean>;
+  addChange: (taskId: string, input: ChangelogInput) => Promise<boolean>;
+  updateChange: (taskId: string, id: string, input: ChangelogInput) => Promise<boolean>;
+  removeChange: (taskId: string, id: string) => Promise<boolean>;
 };
 
 type Guess = { basedOn: Task[] | null; tasks: Task[] };
@@ -54,6 +57,13 @@ export function useTasks(slug: string, version: number) {
       run(
         () => api.subtasks.remove(slug, taskId, id),
         withTask(taskId, (task) => ({ ...task, subtasks: task.subtasks.filter((s) => s.id !== id) }))
+      ),
+    addChange: (taskId, input) => run(() => api.changelog.create(slug, taskId, input)),
+    updateChange: (taskId, id, input) => run(() => api.changelog.update(slug, taskId, id, input)),
+    removeChange: (taskId, id) =>
+      run(
+        () => api.changelog.remove(slug, taskId, id),
+        withTask(taskId, (task) => ({ ...task, changelog: task.changelog.filter((c) => c.id !== id) }))
       ),
   };
 
