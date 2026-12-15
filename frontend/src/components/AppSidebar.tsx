@@ -1,6 +1,7 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen, GitCommitHorizontal, Home, ListTodo, Settings } from 'lucide-react';
 import {
+  Button,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -64,26 +65,35 @@ export function AppSidebar({ project, projects, version, onProjectCreated }: Pro
         <ProjectList current={project} projects={projects} onCreated={onProjectCreated} />
       </SidebarContent>
       <SidebarFooter>
-        <div className="flex items-center gap-2">
+        <div className={`flex items-center ${labelled ? 'justify-between' : 'justify-center'}`}>
           {labelled && <ThemeSwitcher />}
-          <SettingsLink slug={project.slug} titled={labelled} />
+          <SettingsButton slug={project.slug} open={section === 'settings'} />
         </div>
       </SidebarFooter>
     </Sidebar>
   );
 }
 
-/** An icon beside the theme. On the rail of icons, Glisse shows its label on hover, as it does for the pages. */
-function SettingsLink({ slug, titled }: { slug: string; titled: boolean }) {
+/** Glass like the switch at the top of the sidebar, and in line with it. On a phone, the sidebar makes way for the page. */
+function SettingsButton({ slug, open }: { slug: string; open: boolean }) {
+  const navigate = useNavigate();
+  const { setOpenMobile } = useSidebar();
+
+  const openSettings = () => {
+    setOpenMobile(false);
+    navigate(`/${slug}/settings`);
+  };
+
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <SidebarMenuButton value="settings" tooltip="Settings" title={titled ? 'Settings' : undefined} render={<Link to={`/${slug}/settings`} />}>
-          <Settings strokeWidth={1.75} />
-          <span className="sr-only">Settings</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <Button
+      size="md"
+      icon={<Settings />}
+      aria-label="Settings"
+      aria-current={open ? 'page' : undefined}
+      title="Settings"
+      tint={open ? 'var(--color-primary)' : undefined}
+      onClick={openSettings}
+    />
   );
 }
 
