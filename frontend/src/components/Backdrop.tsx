@@ -11,13 +11,16 @@ const RINGS = marble([...CENTERS], RADII);
 /** Ink thins as it is pushed out, and the first drops have been pushed the furthest. */
 const spread = (i: number) => 0.2 + 0.8 * (i / RINGS.length);
 
-/** Marbled paper behind the whole app, like the endpapers of a bound journal. It is also what the glass has to bend. */
-export function Backdrop() {
+/** Marbled paper, like the endpapers of a bound journal. */
+export function Marbling({ className }: { className: string }) {
   return (
-    <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" className="pointer-events-none fixed inset-0 -z-10 size-full print:hidden">
+    <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" className={className}>
       {RINGS.map(({ path, inked }, i) => (
         <path key={i} d={path} className={inked ? 'fill-ink' : 'fill-background'} opacity={inked ? spread(i) : 1} />
       ))}
     </svg>
   );
 }
+
+/** The marbling behind the whole app. It is also what the glass has to bend. */
+export const Backdrop = () => <Marbling className="pointer-events-none fixed inset-0 -z-10 size-full print:hidden" />;

@@ -12,11 +12,11 @@ export function DaySummary({ entry, full, onToggleFull, onRemove }: Props) {
     <section aria-label="Summary">
       <div className="mb-3 flex items-center justify-between gap-4">
         <h3 className="text-sm font-medium text-muted-foreground">Summary</h3>
-        <button type="button" onClick={onRemove} aria-label="Remove the summary" title="Remove the summary" className={`${iconButtonClass} print:hidden`}><X size={15} /></button>
+        <button type="button" onClick={onRemove} aria-label="Remove the summary" title="Remove the summary" className={iconButtonClass}><X size={15} /></button>
       </div>
       <Markdown variant="page">{entry.summary}</Markdown>
-      {entry.summaryWanted && <p className="mt-4 text-sm text-muted-foreground print:hidden">The entry changed after this was written. The next agent on this project brings it up to date.</p>}
-      <button type="button" onClick={onToggleFull} aria-expanded={full} className="mt-6 flex items-center gap-1.5 text-sm font-medium text-primary print:hidden">
+      {entry.summaryWanted && <p className="mt-4 text-sm text-muted-foreground">The entry changed after this was written. The next agent on this project brings it up to date.</p>}
+      <button type="button" onClick={onToggleFull} aria-expanded={full} className="mt-6 flex items-center gap-1.5 text-sm font-medium text-primary">
         {full ? 'Show only the summary' : 'Read the full day'}
         <span className="font-normal text-muted-foreground">{wordCount(entry.content)}</span>
         <ChevronDown size={14} className={`transition-transform ${full ? 'rotate-180' : ''}`} />

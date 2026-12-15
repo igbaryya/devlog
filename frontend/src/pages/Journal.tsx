@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight, Flag, Mail, PenLine, Printer } from 'lucide-
 import { Button, Toolbar } from 'glisse';
 import { Byline } from '@/components/Byline';
 import { DaySummary } from '@/components/DaySummary';
+import { EmailDialog } from '@/components/EmailDialog';
+import { EntryPaper } from '@/components/EntryPaper';
 import { JournalEditor } from '@/components/JournalEditor';
 import { JournalIndex } from '@/components/JournalIndex';
 import { Markdown } from '@/components/Markdown';
@@ -14,10 +16,10 @@ import { useFoundPassage, useSearchedPassage } from '@/hooks/useFoundPassage';
 import { useProject } from '@/hooks/useProject';
 import { api, type JournalEntry, type JournalSummary } from '@/lib/api';
 import { monthOf } from '@/lib/calendar';
-import { emailDraftUrl, toEmailText, withoutEmptySections, wordCount } from '@/lib/journal';
+import { statusTitle, withoutEmptySections, wordCount } from '@/lib/journal';
 import { notifyError } from '@/lib/notice';
 import { printAs } from '@/lib/print';
-import { dayName, formatDatedDay, formatLongDay, today } from '@/lib/time';
+import { dayName, formatLongDay, today } from '@/lib/time';
 
 export function Journal() {
   const { project, version } = useProject();
@@ -55,7 +57,7 @@ function Day({ date, entries }: { date: string; entries: JournalSummary[] }) {
     );
   }
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17.5rem]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17.5rem] print:block">
       <article className="min-w-0 animate-rise">
         <DayTitle date={date}>
           <Neighbours slug={project.slug} date={date} entries={entries} />
@@ -65,8 +67,7 @@ function Day({ date, entries }: { date: string; entries: JournalSummary[] }) {
         </DayTitle>
         {error && <LoadError message={error} />}
         {!ready && <TextSkeleton lines={8} />}
-        <PaperTitle projectName={project.name} date={date} />
-        {ready && !error && (entry ? <Entry key={visit} entry={entry} onFlag={flag} /> : <EmptyDay date={date} onWrite={() => setWriting(true)} />)}
+        {ready && !error && (entry ? <Entry key={visit} projectName={project.name} entry={entry} onFlag={flag} /> : <EmptyDay date={date} onWrite={() => setWriting(true)} />)}
       </article>
       <aside className="pane p-4 lg:sticky lg:top-0 print:hidden">
         <JournalIndex key={monthOf(date)} slug={project.slug} entries={entries} selected={date} />
@@ -83,16 +84,6 @@ function DayTitle({ date, children }: { date: string; children?: ReactNode }) {
         <h2 className="mt-1 font-serif text-4xl leading-none font-semibold tracking-tight">{formatLongDay(date)}</h2>
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
-/** Takes the place of the day's title in print, where "Today" would be wrong tomorrow. */
-function PaperTitle({ projectName, date }: { projectName: string; date: string }) {
-  return (
-    <div className="mb-8 hidden border-b border-border pb-4 print:block">
-      <p className="text-sm text-muted-foreground">{projectName}</p>
-      <h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight">{formatDatedDay(date)}</h2>
     </div>
   );
 }
@@ -116,25 +107,28 @@ function FlagButton({ entry, onFlag }: FlagProps) {
   );
 }
 
-/** The day's text. With a summary, it opens with that, unless a search result is in the full text. */
-function Entry({ entry, onFlag }: FlagProps) {
+/** The day's text. With a summary, it opens with that, unless a search result is in the full text. What is open is what prints. */
+function Entry({ projectName, entry, onFlag }: FlagProps & { projectName: string }) {
   const text = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(useSearchedPassage() !== null);
   useFoundPassage(text);
   const { summary } = entry;
 
   return (
-    <div className="pane px-6 py-8 md:px-12 md:py-11 print:border-0 print:bg-transparent print:p-0 print:shadow-none">
-      <div key={entry.revision} className="mx-auto max-w-[64ch] animate-fade print:max-w-none">
-        {summary && <DaySummary entry={{ ...entry, summary }} full={full} onToggleFull={() => setFull(!full)} onRemove={() => onFlag(false)} />}
-        {(full || !summary) && (
-          <div ref={text} className={summary ? 'mt-8 animate-fade border-t border-border pt-8' : ''}>
-            <Markdown variant="page">{withoutEmptySections(entry.content) || '*This entry is empty.*'}</Markdown>
-          </div>
-        )}
-        <div className="mt-10 border-t border-border pt-4 print:hidden"><Byline entry={entry} /></div>
+    <>
+      <div className="pane px-6 py-8 md:px-12 md:py-11 print:hidden">
+        <div key={entry.revision} className="mx-auto max-w-[64ch] animate-fade">
+          {summary && <DaySummary entry={{ ...entry, summary }} full={full} onToggleFull={() => setFull(!full)} onRemove={() => onFlag(false)} />}
+          {(full || !summary) && (
+            <div ref={text} className={summary ? 'mt-8 animate-fade border-t border-border pt-8' : ''}>
+              <Markdown variant="page">{withoutEmptySections(entry.content) || '*This entry is empty.*'}</Markdown>
+            </div>
+          )}
+          <div className="mt-10 border-t border-border pt-4"><Byline entry={entry} /></div>
+        </div>
       </div>
-    </div>
+      <EntryPaper projectName={projectName} entry={entry} full={full} />
+    </>
   );
 }
 
@@ -152,15 +146,18 @@ function EmptyDay({ date, onWrite }: { date: string; onWrite: () => void }) {
 
 /** The entry on paper, or in an email. */
 function TakeAway({ projectName, entry }: { projectName: string; entry: JournalEntry }) {
-  const title = `${projectName} journal, ${formatDatedDay(entry.date)}`;
+  const [emailing, setEmailing] = useState(false);
   return (
-    <Toolbar
-      aria-label="Print or email"
-      items={[[
-        { label: 'Print this entry', icon: <Printer />, onSelect: () => printAs(title) },
-        { label: 'Email this entry', icon: <Mail />, href: emailDraftUrl(title, toEmailText(withoutEmptySections(entry.content))) },
-      ]]}
-    />
+    <>
+      <Toolbar
+        aria-label="Print or email"
+        items={[[
+          { label: 'Print this entry', icon: <Printer />, onSelect: () => printAs(`${projectName} - ${statusTitle(entry.date)}`) },
+          { label: 'Email this entry', icon: <Mail />, onSelect: () => setEmailing(true) },
+        ]]}
+      />
+      <EmailDialog projectName={projectName} entry={entry} open={emailing} onClose={() => setEmailing(false)} />
+    </>
   );
 }
 

@@ -94,7 +94,8 @@ project sees the flag and writes it, in 150 words or so.
 - The day then opens with the summary, and so does the overview. **Read the full day** shows the entry, which stays as it was.
   Search still covers all of it.
 - When the entry changes after that, the portal says so, and the next agent brings the summary up to date.
-- **Print** takes what is open, so only the summary until you open the full day. **Email** always has the full entry.
+- **Print** takes what is open, so only the summary until you open the full day. **Email** always has the full entry, after the
+  summary.
 - **×** removes the summary and the flag.
 
 Both are in the entry's frontmatter, as `summarize` and `summary`.
@@ -103,10 +104,11 @@ Both are in the entry's frontmatter, as `summarize` and `summary`.
 
 Both are above the open day in the **Journal**.
 
-- **Print** puts the entry on paper, or in a PDF named after the project and the day: light in either theme, without the
-  rest of the window.
-- **Email** opens a draft in your own mail app, with the entry as plain text. You choose who gets it; DevLog sends nothing
-  itself.
+- **Print** lays the day out for paper, in light whatever the theme: the project and the date, the quote of the day, and each
+  section with its heading beside it. Saved as a PDF, it is named after the project and the day.
+- **Email** shows the message as it will look. **Copy and open a draft** copies it and opens a draft in your own mail app with
+  the subject filled in, such as `Shop | Daily status - Thursday, January 15, 2026`. Paste the message there with ⌘V: a link
+  that opens a draft can't carry a design. A mail app without formatting gets plain text. DevLog sends nothing itself.
 
 ## Groups
 
