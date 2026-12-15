@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { GhostScroll } from '@/components/GhostScroll';
 import { Markdown } from '@/components/Markdown';
 import { useHidden } from '@/hooks/useHidden';
 import type { Memory } from '@/lib/api';
@@ -17,16 +18,20 @@ export function MemoryCard({ slug, memory }: { slug: string; memory: Memory }) {
       <button type="button" onClick={hide} aria-label="Hide this memory" title="Hide this memory" className={`${iconButtonClass} absolute top-4 right-4`}>
         <X size={14} />
       </button>
-      <ol className="mt-3 space-y-2.5">
-        {memory.days.map(({ date, text }) => (
-          <li key={date} className="gap-5 sm:grid sm:grid-cols-[7rem_minmax(0,1fr)]">
-            <Link to={`/${slug}/journal/${date}`} className="text-sm leading-6 text-muted-foreground transition-colors hover:text-primary">
-              {memory.days.length > 1 ? dayName(date) : formatLongDay(date)}
-            </Link>
-            <Markdown variant="quote">{text}</Markdown>
-          </li>
-        ))}
-      </ol>
+      <div className="mt-3">
+        <GhostScroll height="max-h-60">
+          <ol className="space-y-2.5">
+            {memory.days.map(({ date, text }) => (
+              <li key={date} className="gap-5 sm:grid sm:grid-cols-[7rem_minmax(0,1fr)]">
+                <Link to={`/${slug}/journal/${date}`} className="text-sm leading-6 text-muted-foreground transition-colors hover:text-primary">
+                  {memory.days.length > 1 ? dayName(date) : formatLongDay(date)}
+                </Link>
+                <Markdown variant="quote">{text}</Markdown>
+              </li>
+            ))}
+          </ol>
+        </GhostScroll>
+      </div>
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Moon, Sun, Sunrise, Sunset, type LucideIcon } from 'lucide-react';
 import { Byline } from '@/components/Byline';
 import { CheckInCard } from '@/components/CheckInCard';
+import { GhostScroll } from '@/components/GhostScroll';
 import { Markdown } from '@/components/Markdown';
 import { MemoryCard } from '@/components/MemoryCard';
 import { Page } from '@/components/Page';
@@ -57,10 +58,10 @@ export function Overview() {
             {data.lastDays.some(({ satisfaction }) => satisfaction) && <Block title="How the days felt"><SatisfactionStrip days={data.lastDays} /></Block>}
             <Block title="Progress"><TaskProgress counts={data.counts} /></Block>
             <Block title="Active" link={{ to: `/${project.slug}/tasks`, label: 'All tasks' }}>
-              <TaskLinks slug={project.slug} tasks={data.active} empty="Nothing in progress right now." />
+              <GhostScroll height="max-h-96"><TaskLinks slug={project.slug} tasks={data.active} empty="Nothing in progress right now." /></GhostScroll>
             </Block>
             <Block title="Recently completed">
-              <TaskLinks slug={project.slug} tasks={data.recentlyDone} empty="Finished tasks show up here." />
+              <GhostScroll height="max-h-60"><TaskLinks slug={project.slug} tasks={data.recentlyDone} empty="Finished tasks show up here." /></GhostScroll>
             </Block>
           </div>
         </div>
@@ -129,12 +130,12 @@ function LatestEntry({ slug, entry }: { slug: string; entry: JournalEntry | null
       <h2 className="mt-1 font-serif text-3xl leading-none font-semibold tracking-tight">{formatLongDay(entry.date)}</h2>
       {entry.quote && <blockquote className="mt-4 font-serif text-xl leading-snug text-balance text-primary italic">“{entry.quote}”</blockquote>}
       <div className="mt-5">
-        <Markdown variant="page">{entry.summary ?? sectionOf(entry.content, 'Overview') ?? withoutEmptySections(entry.content)}</Markdown>
+        <GhostScroll height="max-h-96"><Markdown variant="page">{entry.summary ?? sectionOf(entry.content, 'Overview') ?? withoutEmptySections(entry.content)}</Markdown></GhostScroll>
       </div>
       {next && (
         <div className="mt-6 border-t border-border pt-5">
           <h3 className="mb-2 text-sm font-medium">Next steps</h3>
-          <Markdown variant="page">{next}</Markdown>
+          <GhostScroll height="max-h-96"><Markdown variant="page">{next}</Markdown></GhostScroll>
         </div>
       )}
       <div className="mt-7 flex flex-wrap items-center justify-between gap-3">

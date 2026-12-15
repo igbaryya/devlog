@@ -39,7 +39,7 @@ export function Popover({ label, role, trigger, onOpen, onKeyDown, children }: {
         className="popover text-foreground"
       >
         <Glass className="glass-panel min-w-44 rounded-2xl">
-          <div className="max-h-[min(30rem,80dvh)] overflow-y-auto p-1.5">{children}</div>
+          <div className="ghost-scroll max-h-[min(30rem,80dvh)] p-1.5">{children}</div>
         </Glass>
       </div>
     </>

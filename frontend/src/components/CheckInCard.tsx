@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowRight, ListPlus, PenLine, X } from 'lucide-react';
 import { FormActions } from '@/components/FormField';
+import { GhostScroll } from '@/components/GhostScroll';
 import { Markdown } from '@/components/Markdown';
 import { SatisfactionFace, SatisfactionPicker } from '@/components/Satisfaction';
 import { TaskLinks } from '@/components/TaskLinks';
@@ -110,9 +111,7 @@ function ReflectionForm({ doneToday, ...form }: FormProps & { doneToday: Task[] 
       <div className={`grid gap-3 ${plan ? 'md:grid-cols-2' : ''}`}>
         {plan && <Inset title="The plan was"><Markdown variant="quote">{plan}</Markdown></Inset>}
         <Inset title={doneToday.length ? `Done today: ${doneToday.length}` : 'Done today'}>
-          <div className="-mx-3 ghost-scroll max-h-60 px-3">
-            <TaskLinks slug={form.slug} tasks={doneToday} empty="No task was marked done. Some days go into the hard parts." />
-          </div>
+          <TaskLinks slug={form.slug} tasks={doneToday} empty="No task was marked done. Some days go into the hard parts." />
         </Inset>
       </div>
       <SatisfactionPicker value={satisfaction} onChange={setSatisfaction} />
@@ -158,7 +157,7 @@ function CheckInForm({ title, submitLabel, editing, saving, error, onSubmit, onS
 function TodaysPlan({ plan, onEdit, onLookBack }: { plan: string; onEdit: () => void; onLookBack: () => void }) {
   return (
     <CheckInPane title="Today’s plan" corner={<CornerButton label="Change the plan" icon={<PenLine size={14} />} onClick={onEdit} />}>
-      <Markdown variant="page">{plan}</Markdown>
+      <GhostScroll height="max-h-96"><Markdown variant="page">{plan}</Markdown></GhostScroll>
       <button type="button" onClick={onLookBack} className="group mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
         Done for today? Look back on it <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
       </button>
@@ -174,11 +173,11 @@ function DayLookedBack({ checkIn, onEdit }: { checkIn: CheckIn; onEdit: () => vo
       face={satisfaction}
       corner={<CornerButton label="Change how it went" icon={<PenLine size={14} />} onClick={onEdit} />}
     >
-      {reflection && <Markdown variant="page">{reflection}</Markdown>}
+      {reflection && <GhostScroll height="max-h-96"><Markdown variant="page">{reflection}</Markdown></GhostScroll>}
       {plan && (
         <div className={reflection ? 'mt-6 border-t border-border pt-5' : ''}>
           <h3 className="mb-2 text-sm font-medium">The plan was</h3>
-          <Markdown variant="quote">{plan}</Markdown>
+          <GhostScroll height="max-h-60"><Markdown variant="quote">{plan}</Markdown></GhostScroll>
         </div>
       )}
     </CheckInPane>
@@ -206,7 +205,7 @@ function Inset({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="rounded-xl bg-muted px-4 py-3.5">
       <h3 className="mb-2 text-sm font-medium">{title}</h3>
-      {children}
+      <GhostScroll height="max-h-60">{children}</GhostScroll>
     </section>
   );
 }

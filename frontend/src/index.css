@@ -366,7 +366,7 @@ html {
 
   &:hover,
   &:focus-within {
-    scrollbar-color: color-mix(in srgb, var(--color-muted-foreground) 40%, transparent) transparent;
+    scrollbar-color: var(--ghost-bar) transparent;
   }
   @supports (animation-timeline: scroll()) {
     mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
@@ -375,6 +375,18 @@ html {
     animation-timeline: scroll(self);
     animation-range: 0 2.5rem, calc(100% - 2.5rem) 100%;
   }
+}
+:root {
+  --ghost-bar: color-mix(in srgb, var(--color-muted-foreground) 40%, transparent);
+}
+/* The page's own scrollbar, which is an element of Glisse's beside what scrolls. */
+.page-scroll > .lg-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 200ms ease-out;
+}
+.page-scroll:hover > .lg-scroller {
+  scrollbar-color: var(--ghost-bar) transparent;
 }
 @property --fade-top {
   syntax: "<length>";
@@ -430,7 +442,12 @@ html {
    `print:hidden` where it is made. */
 @media print {
   @page {
-    margin: 2cm;
+    margin: 1.8cm 2cm 2cm;
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font: 8.5pt system-ui, sans-serif;
+      color: #556275;
+    }
   }
   body {
     background: none;
