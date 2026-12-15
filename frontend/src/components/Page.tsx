@@ -15,7 +15,7 @@ export function Page({ title, actions, width = '', ownSearch = false, children }
   return (
     <div className={`relative flex h-full flex-col ${actions ? 'max-xl:[--page-bar:7.25rem]' : ''}`}>
       <title>{title === project.name ? title : `${title} · ${project.name}`}</title>
-      <header className="page-gutters pointer-events-none absolute inset-x-0 top-0 z-10">
+      <header className="page-gutters pointer-events-none absolute inset-x-0 top-0 z-10 print:hidden">
         <div className={`mx-auto flex min-h-(--page-bar) flex-wrap items-center justify-between gap-x-6 ${ownSearch ? '' : 'xl:pr-21'} ${width}`}>
           <h1 className={`min-w-0 truncate text-xl font-semibold tracking-tight max-md:pl-11 ${ownSearch ? '' : 'max-xl:pr-21'} ${actions ? 'max-xl:w-full max-xl:pt-3.5' : ''}`}>{title}</h1>
           {actions && <div className="pointer-events-auto flex items-center gap-2 max-xl:page-bleed max-xl:overflow-x-auto max-xl:pt-1 max-xl:pb-3">{actions}</div>}

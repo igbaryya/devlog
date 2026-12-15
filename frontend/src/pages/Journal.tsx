@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, PenLine } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Mail, PenLine, Printer } from 'lucide-react';
 import { Button, Toolbar } from 'glisse';
 import { Byline } from '@/components/Byline';
 import { JournalEditor } from '@/components/JournalEditor';
@@ -13,8 +13,9 @@ import { useFoundPassage } from '@/hooks/useFoundPassage';
 import { useProject } from '@/hooks/useProject';
 import { api, type JournalEntry, type JournalSummary } from '@/lib/api';
 import { monthOf } from '@/lib/calendar';
-import { withoutEmptySections } from '@/lib/journal';
-import { dayName, formatLongDay, today } from '@/lib/time';
+import { emailDraftUrl, toEmailText, withoutEmptySections } from '@/lib/journal';
+import { printAs } from '@/lib/print';
+import { dayName, formatDatedDay, formatLongDay, today } from '@/lib/time';
 
 export function Journal() {
   const { project, version } = useProject();
@@ -54,13 +55,15 @@ function Day({ date, entries }: { date: string; entries: JournalSummary[] }) {
       <article className="min-w-0 animate-rise">
         <DayTitle date={date}>
           <Neighbours slug={project.slug} date={date} entries={entries} />
+          {entry && <TakeAway projectName={project.name} entry={entry} />}
           {entry && <Button size="md" icon={<PenLine />} onClick={() => setWriting(true)}>Edit</Button>}
         </DayTitle>
         {error && <LoadError message={error} />}
         {!ready && <TextSkeleton lines={8} />}
+        <PaperTitle projectName={project.name} date={date} />
         {ready && !error && (entry ? <Entry entry={entry} /> : <EmptyDay date={date} onWrite={() => setWriting(true)} />)}
       </article>
-      <aside className="pane p-4 lg:sticky lg:top-0">
+      <aside className="pane p-4 lg:sticky lg:top-0 print:hidden">
         <JournalIndex key={monthOf(date)} slug={project.slug} entries={entries} selected={date} />
       </aside>
     </div>
@@ -69,7 +72,7 @@ function Day({ date, entries }: { date: string; entries: JournalSummary[] }) {
 
 function DayTitle({ date, children }: { date: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 print:hidden">
       <div>
         <p className="text-sm text-muted-foreground">{dayName(date)}</p>
         <h2 className="mt-1 font-serif text-4xl leading-none font-semibold tracking-tight">{formatLongDay(date)}</h2>
@@ -79,14 +82,24 @@ function DayTitle({ date, children }: { date: string; children?: ReactNode }) {
   );
 }
 
+/** Takes the place of the day's title in print, where "Today" would be wrong tomorrow. */
+function PaperTitle({ projectName, date }: { projectName: string; date: string }) {
+  return (
+    <div className="mb-8 hidden border-b border-border pb-4 print:block">
+      <p className="text-sm text-muted-foreground">{projectName}</p>
+      <h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight">{formatDatedDay(date)}</h2>
+    </div>
+  );
+}
+
 function Entry({ entry }: { entry: JournalEntry }) {
   const text = useRef<HTMLDivElement>(null);
   useFoundPassage(text);
   return (
-    <div ref={text} className="pane px-6 py-8 md:px-12 md:py-11">
-      <div key={entry.revision} className="mx-auto max-w-[64ch] animate-fade">
+    <div ref={text} className="pane px-6 py-8 md:px-12 md:py-11 print:border-0 print:bg-transparent print:p-0 print:shadow-none">
+      <div key={entry.revision} className="mx-auto max-w-[64ch] animate-fade print:max-w-none">
         <Markdown variant="page">{withoutEmptySections(entry.content) || '*This entry is empty.*'}</Markdown>
-        <div className="mt-10 border-t border-border pt-4"><Byline entry={entry} /></div>
+        <div className="mt-10 border-t border-border pt-4 print:hidden"><Byline entry={entry} /></div>
       </div>
     </div>
   );
@@ -101,6 +114,20 @@ function EmptyDay({ date, onWrite }: { date: string; onWrite: () => void }) {
       </p>
       <Button size="md" icon={<PenLine />} onClick={onWrite} className="mt-6">Write this entry</Button>
     </div>
+  );
+}
+
+/** The entry on paper, or in an email. */
+function TakeAway({ projectName, entry }: { projectName: string; entry: JournalEntry }) {
+  const title = `${projectName} journal, ${formatDatedDay(entry.date)}`;
+  return (
+    <Toolbar
+      aria-label="Print or email"
+      items={[[
+        { label: 'Print this entry', icon: <Printer />, onSelect: () => printAs(title) },
+        { label: 'Email this entry', icon: <Mail />, href: emailDraftUrl(title, toEmailText(withoutEmptySections(entry.content))) },
+      ]]}
+    />
   );
 }
 

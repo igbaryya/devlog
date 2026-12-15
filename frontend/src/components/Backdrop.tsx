@@ -14,7 +14,7 @@ const spread = (i: number) => 0.2 + 0.8 * (i / RINGS.length);
 /** Marbled paper behind the whole app, like the endpapers of a bound journal. It is also what the glass has to bend. */
 export function Backdrop() {
   return (
-    <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" className="pointer-events-none fixed inset-0 -z-10 size-full">
+    <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" className="pointer-events-none fixed inset-0 -z-10 size-full print:hidden">
       {RINGS.map(({ path, inked }, i) => (
         <path key={i} d={path} className={inked ? 'fill-ink' : 'fill-background'} opacity={inked ? spread(i) : 1} />
       ))}

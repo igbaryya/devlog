@@ -86,6 +86,15 @@ You can edit anything, in the portal or in a text editor.
 - **At the same time:** if an agent writes while you are editing the same entry, your save merges the two versions by
   passage. If you both changed the same task description, the portal tells you and keeps what you typed.
 
+## Print and email
+
+Both are above the open day in the **Journal**.
+
+- **Print** puts the entry on paper, or in a PDF named after the project and the day: light in either theme, without the
+  rest of the window.
+- **Email** opens a draft in your own mail app, with the entry as plain text. You choose who gets it; DevLog sends nothing
+  itself.
+
 ## Changelog
 
 Every task has a changelog: what is different now, and the commits it is in. Agents add to it as they work, and you can with

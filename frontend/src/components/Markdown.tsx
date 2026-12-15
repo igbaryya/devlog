@@ -3,7 +3,7 @@ import remarkGfm from 'remark-gfm';
 
 const STYLES = {
   /** The journal: a page to read. */
-  page: 'font-serif text-[1.0625rem] leading-[1.75] prose-headings:font-semibold prose-headings:tracking-tight prose-h2:mt-10 prose-h2:mb-3 prose-h2:text-xl prose-h2:first:mt-0 prose-p:my-4 prose-li:my-1.5',
+  page: 'font-serif text-[1.0625rem] leading-[1.75] print:text-[11pt] print:leading-[1.6] prose-headings:font-semibold prose-headings:tracking-tight prose-h2:mt-10 prose-h2:mb-3 prose-h2:text-xl prose-h2:first:mt-0 prose-p:my-4 prose-li:my-1.5',
   /** Lines from the journal, quoted on another page. */
   quote: 'font-serif text-[0.9375rem] leading-relaxed prose-p:my-2',
   /** Task descriptions, next to the rest of the interface. */

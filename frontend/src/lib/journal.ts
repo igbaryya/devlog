@@ -13,3 +13,19 @@ export function sectionOf(content: string, heading: string): string | null {
 
 /** For reading: a heading with nothing under it yet is left out. */
 export const withoutEmptySections = (content: string) => content.replace(/^## .*\n*(?=## |$(?![\s\S]))/gm, '').trim();
+
+const LINK = /!?\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g;
+/** Around words, not inside one: the underscores of max_age stay, and so does the star of a list item. */
+const EMPHASIS = /(?<![\p{L}\p{N}])(\*\*|__|~~|\*|_)(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}])/gu;
+
+/** Markdown as the text of an email, which shows no formatting: lines and bullets stay, and a link is written out. */
+export const toEmailText = (markdown: string) =>
+  markdown
+    .replace(/^#{1,6}\s+(.*)$/gm, (_, heading: string) => heading.toUpperCase())
+    .replace(LINK, (_, text: string, url: string) => (text === url ? url : `${text} (${url})`))
+    .replace(EMPHASIS, '$2')
+    .replace(/`([^`\n]+)`/g, '$1');
+
+/** Opens a new email in the developer's own mail app. DevLog sends nothing itself. */
+export const emailDraftUrl = (subject: string, body: string) =>
+  `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;

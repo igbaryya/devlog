@@ -35,6 +35,9 @@ export function formatLongDay(day: string): string {
 /** "Tuesday, December 15" */
 export const formatFullDay = (day: string) => fromDay(day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
+/** "Tuesday, December 15, 2026": for what leaves DevLog, and is read in another year. */
+export const formatDatedDay = (day: string) => fromDay(day).toLocaleDateString('en-US', { dateStyle: 'full' });
+
 const CLOCK = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 
 /** The time as this machine's region tells it: "18:42", or "6:42" and "PM" apart. */
