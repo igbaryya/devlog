@@ -1,9 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- A bound journal with a prompt on its cover: what a developer opens to write. One colour, for light and dark. -->
-  <mask id="cover" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
-    <path d="M0 0h32v32H0z" fill="#fff"/>
-    <path d="M9.2 0v32" fill="none" stroke="#000" stroke-width="1.8"/>
-    <path d="M14 11.8l4.2 4.2-4.2 4.2M20.2 20.2h4" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  </mask>
-  <rect x="4" y="3" width="24" height="26" rx="3" fill="#4a78e0" mask="url(#cover)"/>
+  <!-- A closing tag whose slash is a pencil: code, written down. One colour, for light and dark. -->
+  <path d="M7.6 10.2L2.2 16l5.4 5.8M24.4 10.2l5.4 5.8-5.4 5.8" fill="none" stroke="#4a78e0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M13.5 5V3.2a1.2 1.2 0 0 1 1.2-1.2h2.6a1.2 1.2 0 0 1 1.2 1.2V5zM13.5 6.4H18.5V23.75L16.45 29.5a.55.55 0 0 1-.9 0L13.5 23.75z" fill="#4a78e0" transform="rotate(20 16 16)"/>
 </svg>
