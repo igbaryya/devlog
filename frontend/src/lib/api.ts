@@ -65,11 +65,30 @@ export type Activity = { at: string; actor: string; text: string; taskId: string
 /** A look back at earlier days, oldest first. The text is Markdown from the journal. */
 export type Memory = { title: string; days: { date: string; text: string }[] };
 
+/** The developer's own word on a day: their plan in the morning, then how it went. Markdown, or null where they said nothing. */
+export type CheckIn = {
+  project: string;
+  date: string;
+  plan: string | null;
+  reflection: string | null;
+  /** 1 (a rough day) to 5 (a great one). */
+  satisfaction: number | null;
+  updated: string | null;
+};
+
+/** What is left out stays as it is; an empty text takes it away. */
+export type CheckInPatch = { plan?: string; reflection?: string; satisfaction?: number | null };
+
 export type Overview = {
   project: Project;
   latestEntry: JournalEntry | null;
   /** Only at certain times: the first day of a week, and in the evening. */
   memory: Memory | null;
+  /** Today's. */
+  checkIn: CheckIn | null;
+  doneToday: Task[];
+  /** The last two weeks, oldest first and ending today. */
+  lastDays: { date: string; satisfaction: number | null }[];
   active: Task[];
   recentlyDone: Task[];
   counts: Record<TaskStatus, number>;
@@ -152,6 +171,9 @@ export const api = {
     // keepalive lets the last save finish when the tab is being closed.
     save: (slug: string, date: string, body: { content: string; baseContent: string }) =>
       request<JournalEntry>(`/projects/${slug}/journal/${date}`, { ...json('PUT', body), keepalive: JSON.stringify(body).length < 60_000 }),
+  },
+  checkIns: {
+    save: (slug: string, date: string, body: CheckInPatch) => request<CheckIn>(`/projects/${slug}/check-ins/${date}`, json('PATCH', body)),
   },
   tasks: {
     list: (slug: string) => request<Task[]>(tasksPath(slug)),

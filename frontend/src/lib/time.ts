@@ -32,6 +32,18 @@ export function formatLongDay(day: string): string {
   return fromDay(day).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: thisYear(day) ? undefined : 'numeric' });
 }
 
+/** "Tuesday, December 15" */
+export const formatFullDay = (day: string) => fromDay(day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+const CLOCK = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+
+/** The time as this machine's region tells it: "18:42", or "6:42" and "PM" apart. */
+export function clockTime(at: number): { time: string; period: string | null } {
+  const parts = CLOCK.formatToParts(at);
+  const period = parts.find(({ type }) => type === 'dayPeriod')?.value ?? null;
+  return { time: parts.filter(({ type }) => type !== 'dayPeriod').map(({ value }) => value).join('').trim(), period };
+}
+
 /** "Today", "Yesterday", or the weekday. */
 export function dayName(day: string): string {
   const yesterday = new Date();

@@ -1,38 +1,60 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Moon, Sun, Sunrise, Sunset, type LucideIcon } from 'lucide-react';
 import { Byline } from '@/components/Byline';
+import { CheckInCard } from '@/components/CheckInCard';
 import { Markdown } from '@/components/Markdown';
 import { MemoryCard } from '@/components/MemoryCard';
 import { Page } from '@/components/Page';
+import { SatisfactionStrip } from '@/components/Satisfaction';
 import { LoadError, TextSkeleton } from '@/components/Skeleton';
-import { StatusIcon } from '@/components/TaskIcons';
-import { DueDate, SubtaskCount } from '@/components/TaskMeta';
+import { TaskLinks } from '@/components/TaskLinks';
 import { TaskProgress } from '@/components/TaskProgress';
 import { useApi } from '@/hooks/useApi';
-import { useHour } from '@/hooks/useHour';
 import { useProject } from '@/hooks/useProject';
-import { api, type JournalEntry, type Task } from '@/lib/api';
+import { useHour, useMinute } from '@/hooks/useTime';
+import { api, type CheckIn, type JournalEntry, type Overview as ProjectOverview } from '@/lib/api';
+import { GREETING, partOfDay, type PartOfDay } from '@/lib/checkIn';
 import { sectionOf, withoutEmptySections } from '@/lib/journal';
-import { dayName, formatLongDay, timeAgo } from '@/lib/time';
+import { clockTime, dayName, formatFullDay, formatLongDay, today } from '@/lib/time';
+
+/** A check-in that was just saved, until the overview it was added to is read again. */
+type SavedCheckIn = { basedOn: ProjectOverview | null; checkIn: CheckIn };
 
 export function Overview() {
   const { project, version } = useProject();
-  const hour = useHour();
-  const { data, error } = useApi(() => api.projects.overview(project.slug), `overview:${version}:${hour}`);
+  const hourStart = useHour();
+  const hour = new Date(hourStart).getHours();
+  const { data, error, refetch } = useApi(() => api.projects.overview(project.slug), `overview:${version}:${hourStart}`);
+  const [saved, setSaved] = useState<SavedCheckIn | null>(null);
+
+  const showSaved = (checkIn: CheckIn) => {
+    setSaved({ basedOn: data, checkIn });
+    refetch();
+  };
 
   return (
     <Page title={project.name} width="max-w-6xl">
-      {project.description && <p className="mb-7 max-w-2xl leading-relaxed whitespace-pre-line text-muted-foreground">{project.description}</p>}
+      <Welcome hour={hour} about={project.description} />
       {error && <LoadError message={error} />}
       {!data && !error && <TextSkeleton lines={8} />}
       {data && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
-          <div className="space-y-5">
+          <div className="space-y-5" data-sky={partOfDay(hour)}>
+            <CheckInCard
+              key={project.slug}
+              slug={project.slug}
+              hour={hour}
+              checkIn={saved && saved.basedOn === data ? saved.checkIn : data.checkIn}
+              doneToday={data.doneToday}
+              nextSteps={data.latestEntry && sectionOf(data.latestEntry.content, 'Next Steps')}
+              onSaved={showSaved}
+            />
             {data.memory && <MemoryCard key={project.slug} slug={project.slug} memory={data.memory} />}
             <LatestEntry slug={project.slug} entry={data.latestEntry} />
           </div>
           <div className="pane divide-y divide-border px-6 *:py-6">
+            {data.lastDays.some(({ satisfaction }) => satisfaction) && <Block title="How the days felt"><SatisfactionStrip days={data.lastDays} /></Block>}
             <Block title="Progress"><TaskProgress counts={data.counts} /></Block>
             <Block title="Active" link={{ to: `/${project.slug}/tasks`, label: 'All tasks' }}>
               <TaskLinks slug={project.slug} tasks={data.active} empty="Nothing in progress right now." />
@@ -44,6 +66,34 @@ export function Overview() {
         </div>
       )}
     </Page>
+  );
+}
+
+const SKY: Record<PartOfDay, LucideIcon> = { morning: Sunrise, afternoon: Sun, evening: Sunset, night: Moon };
+
+/** A greeting for the time of day, with the clock beside it. */
+function Welcome({ hour, about }: { hour: number; about: string }) {
+  const part = partOfDay(hour);
+  const Sky = SKY[part];
+  return (
+    <div className="mb-9 flex flex-wrap items-start justify-between gap-x-10 gap-y-5 pt-1">
+      <div className="min-w-0 flex-1 basis-96">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Sky size={16} aria-hidden /> {formatFullDay(today())}</p>
+        <h2 className="mt-2 font-serif text-5xl leading-none font-semibold tracking-tight">{GREETING[part]}</h2>
+        {about && <p className="mt-4 max-w-2xl leading-relaxed whitespace-pre-line text-muted-foreground">{about}</p>}
+      </div>
+      <Clock />
+    </div>
+  );
+}
+
+function Clock() {
+  const minute = useMinute();
+  const { time, period } = clockTime(minute);
+  return (
+    <time dateTime={new Date(minute).toISOString()} className="text-6xl leading-none font-extralight tracking-tight tabular-nums">
+      {time}{period && <span className="ml-2 text-xl font-normal tracking-normal text-muted-foreground">{period}</span>}
+    </time>
   );
 }
 
@@ -94,27 +144,5 @@ function LatestEntry({ slug, entry }: { slug: string; entry: JournalEntry | null
         <Byline entry={entry} />
       </div>
     </section>
-  );
-}
-
-function TaskLinks({ slug, tasks, empty }: { slug: string; tasks: Task[]; empty: string }) {
-  if (!tasks.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
-  return (
-    <ul className="-mx-2">
-      {tasks.map((task) => (
-        <li key={task.id}>
-          <Link to={`/${slug}/tasks?task=${task.id}`} className="flex gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-muted">
-            <span className="mt-0.5"><StatusIcon status={task.status} /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm leading-snug break-words">{task.title}</span>
-              <span className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="font-mono text-[11px]">{task.id}</span>
-                {task.completed ? <span>{timeAgo(task.completed)}</span> : <><DueDate task={task} /><SubtaskCount task={task} /></>}
-              </span>
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
   );
 }

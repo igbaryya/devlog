@@ -1,27 +1,15 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Markdown } from '@/components/Markdown';
+import { useHidden } from '@/hooks/useHidden';
 import type { Memory } from '@/lib/api';
 import { iconButtonClass } from '@/lib/formClasses';
 import { dayName, formatLongDay } from '@/lib/time';
 
-const hiddenKey = (slug: string) => `devlog-hidden-memory-${slug}`;
-
-function readHidden(slug: string): string | null {
-  try { return localStorage.getItem(hiddenKey(slug)); } catch { return null; }
-}
-
 /** A look back at earlier days. Hiding it hides this one; the next memory shows again. */
 export function MemoryCard({ slug, memory }: { slug: string; memory: Memory }) {
-  const name = `${memory.title} ${memory.days[0].date}`;
-  const [hidden, setHidden] = useState(() => readHidden(slug));
-  if (hidden === name) return null;
-
-  const hide = () => {
-    setHidden(name);
-    try { localStorage.setItem(hiddenKey(slug), name); } catch { /* still hidden for this visit */ }
-  };
+  const [hidden, hide] = useHidden(`devlog-hidden-memory-${slug}`, `${memory.title} ${memory.days[0].date}`);
+  if (hidden) return null;
 
   return (
     <section aria-label={memory.title} className="relative pane px-7 py-6 md:px-10">

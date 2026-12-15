@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Task } from '@/lib/api';
+import type { CheckIn, Task } from '@/lib/api';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
+import { askedNow, averageSatisfaction, partOfDay } from '@/lib/checkIn';
 import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
@@ -41,6 +42,31 @@ describe('journal', () => {
     expect(sectionOf(content, 'Overview')).toBeNull();
     expect(withoutEmptySections(content)).toBe('## Challenges\n\nA slow search.');
     expect(withoutEmptySections(BLANK_ENTRY)).toBe('');
+  });
+});
+
+describe('check-in', () => {
+  const checkIn = (fields: Partial<CheckIn>): CheckIn => ({ project: 'devlog', date: '2026-12-15', plan: null, reflection: null, satisfaction: null, updated: null, ...fields });
+
+  it('asks for the plan until the evening, then how the day went', () => {
+    expect([4, 5, 16, 17, 23].map((hour) => askedNow(hour, null))).toEqual([null, 'plan', 'plan', 'reflection', 'reflection']);
+  });
+
+  it('doesn\'t ask what is answered already', () => {
+    expect(askedNow(9, checkIn({ plan: 'Ship it.' }))).toBeNull();
+    expect(askedNow(18, checkIn({ plan: 'Ship it.' }))).toBe('reflection');
+    expect(askedNow(18, checkIn({ satisfaction: 4 }))).toBeNull();
+    expect(askedNow(18, checkIn({ reflection: 'Shipped.' }))).toBeNull();
+  });
+
+  it('greets by the part of the day', () => {
+    expect([4, 5, 12, 17, 22].map(partOfDay)).toEqual(['night', 'morning', 'afternoon', 'evening', 'night']);
+  });
+
+  it('averages only the days that were rated', () => {
+    const days = [5, null, 4, 4].map((satisfaction, i) => ({ date: `2026-12-0${i + 1}`, satisfaction }));
+    expect(averageSatisfaction(days)?.label).toBe('Good');
+    expect(averageSatisfaction([{ date: '2026-12-01', satisfaction: null }])).toBeNull();
   });
 });
 

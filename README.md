@@ -58,7 +58,7 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | Tool | What it does |
 |---|---|
 | `list_projects` | Every project; with `cwd`, also which one is developed in that folder |
-| `get_context` | Today's entry, the one before it, open tasks, and tasks finished in the last week |
+| `get_context` | Today's entry, the one before it, your check-in for today, open tasks, and tasks finished in the last week |
 | `get_journal` / `write_journal` | Read a day's entry; create it, or rework the sections that changed |
 | `search` | Passages in the journal and tasks, by what they are about |
 | `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its history |
@@ -105,6 +105,22 @@ first. When none has them all, the closest ones show what they lack.
 list of such names is in **Settings → Search words**. Agents add to it as they write, only for wordings that are really in
 the entry, and never a pair you took out.
 
+## Check-ins
+
+The overview greets you, shows the time, and asks one question at a time. Your answers are yours: agents read today's in
+`get_context`, and have no tool to write one.
+
+| When | What it asks |
+|---|---|
+| 5:00 to 17:00 | What's the plan for today? It can start from the next steps of the latest entry. |
+| From 17:00 | How was your dev day? Your plan and the tasks finished today are beside it. Rate the day from rough to great, and add words if you like. |
+
+- Once answered, the overview shows the answer, and the pen changes it. **Done for today?** under the plan looks back early.
+- **×** puts a question off for that day, in this browser.
+- **How the days felt** shows the ratings of the last two weeks, once there is one.
+
+The hours are at the top of `frontend/src/lib/checkIn.ts`.
+
 ## Memories
 
 Now and then the overview looks back at earlier work, in the journal's own words. Most of the time there is no memory, so
@@ -125,6 +141,7 @@ projects/
   shop/
     project.md              name, description, code folders, names for search
     journal/2026-01-15.md   one file per day
+    check-ins/2026-01-15.md your plan for the day, how it went, and how satisfied you were
     tasks/tasks.md          every task, in board order
     tasks/history.md        what changed, when, and who did it
 trash/                      deleted projects; move a folder back to restore it

@@ -36,6 +36,13 @@
   --color-status-done: #2f8560;
   --color-status-blocked: #bb4e45;
 
+  /* How a day felt, from rough (1) to great (5): warm to cool, through a grey that says neither. Equal steps in lightness either way. */
+  --color-feel-1: #b8552f;
+  --color-feel-2: #e0a080;
+  --color-feel-3: #dfe2e7;
+  --color-feel-4: #93acd8;
+  --color-feel-5: #4b70b4;
+
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   /* What the journal is read and written in. All of these ship with an operating system; nothing is downloaded. */
   --font-serif: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
@@ -95,6 +102,12 @@ html {
   --color-status-in-review: #ab97de;
   --color-status-done: #62b892;
   --color-status-blocked: #e07f76;
+
+  --color-feel-1: #eb9a75;
+  --color-feel-2: #93594a;
+  --color-feel-3: #3a404a;
+  --color-feel-4: #4f6ea6;
+  --color-feel-5: #9ab7ee;
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25);
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.2), 0 8px 20px -6px rgb(0 0 0 / 0.45);
@@ -297,6 +310,29 @@ html {
   border-radius: 1.25rem;
   background-color: var(--color-pane);
   box-shadow: var(--shadow-card);
+}
+
+/* The light of the hour on a pane: it comes from the left in the morning and from the right by night. The part of the day is
+   set with data-sky, around it. */
+@utility sky-wash {
+  background-origin: border-box;
+  background-image: radial-gradient(90% 130% at var(--sky-from) -20%, color-mix(in srgb, var(--sky) 34%, transparent), transparent 70%);
+}
+[data-sky="morning"] {
+  --sky: #f3b27a;
+  --sky-from: 0%;
+}
+[data-sky="afternoon"] {
+  --sky: #7fb4ec;
+  --sky-from: 50%;
+}
+[data-sky="evening"] {
+  --sky: #d98a9c;
+  --sky-from: 85%;
+}
+[data-sky="night"] {
+  --sky: #6f7fd6;
+  --sky-from: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {
