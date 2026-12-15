@@ -22,7 +22,7 @@ export function Menu({ label, trigger, children }: {
   return <Popover label={label} role="menu" trigger={trigger} onKeyDown={moveFocus}>{children}</Popover>;
 }
 
-/** Choosing an item closes the menu, unless it is one of several that can be set in a row (`keepOpen`). */
+/** A choice that can be the current one (`selected`), or something to do. Choosing it closes the menu, unless it is one of several that can be set in a row (`keepOpen`). */
 export function MenuItem({ icon, selected, keepOpen, onSelect, children }: {
   icon?: ReactNode;
   selected?: boolean;
@@ -38,8 +38,8 @@ export function MenuItem({ icon, selected, keepOpen, onSelect, children }: {
   return (
     <button
       type="button"
-      role="menuitemradio"
-      aria-checked={!!selected}
+      role={selected === undefined ? 'menuitem' : 'menuitemradio'}
+      aria-checked={selected}
       onClick={select}
       className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
     >

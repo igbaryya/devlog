@@ -209,6 +209,10 @@ html {
   --lg-blur: 28px;
   box-shadow: var(--shadow-float);
 }
+/* A menu in the sidebar has the sidebar's glass around it, which keeps it from frosting the page behind: it covers it. */
+.lg-sidebar .popover .glass-panel.lg-glass {
+  --lg-glass: rgb(from var(--color-glass-panel) r g b / 0.98);
+}
 
 /*
  * What scrolls under a page's bar fades to almost nothing behind the title. Glisse also blurs it, outside Safari, with a filter
@@ -239,6 +243,23 @@ html {
 }
 .shell[data-state="collapsed"] {
   --sidebar-room: calc(var(--lg-sidebar-width-icon) + 0.5rem);
+}
+/* Folded, the rows keep the sidebar's own margin, so every icon stays in its column, in the middle of the rail. The button
+   that opens the sidebar lies unseen over the logo, and they trade places when it is pointed at or focused. */
+.lg-sidebar[data-state="collapsed"][data-collapsible="icon"]:not([data-mobile]) {
+  :is(.lg-sidebar-header, .lg-sidebar-content, .lg-sidebar-footer) {
+    padding-inline: 10px;
+  }
+  .lg-sidebar-trigger.lg-button:not(:hover, :focus-visible) {
+    opacity: 0;
+  }
+  &:has(.lg-sidebar-trigger:is(:hover, :focus-visible)) .logo-mark {
+    opacity: 0;
+  }
+}
+.lg-sidebar-trigger.lg-button,
+.logo-mark {
+  transition: opacity 160ms ease-out;
 }
 /* Narrower than this, Glisse lays the sidebar over the page instead of beside it. */
 @media (width < 768px) {
@@ -271,6 +292,11 @@ html {
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
     transform: translateY(-6px) scale(0.97);
     transition: transform 160ms var(--ease-settle), display 160ms allow-discrete, overlay 160ms allow-discrete;
+  }
+  /* The sidebar's opens beside it, clear of the pages under its button. */
+  .lg-sidebar .popover {
+    top: anchor(top);
+    left: calc(anchor(right) + 1.25rem);
   }
   .popover > * {
     opacity: 0;

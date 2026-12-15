@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen, GitCommitHorizontal, Home, ListTodo, Settings } from 'lucide-react';
 import {
@@ -17,7 +18,10 @@ import {
   useSidebar,
 } from 'glisse';
 import { Logo } from '@/components/Logo';
+import { Modal } from '@/components/Modal';
+import { ProjectForm } from '@/components/ProjectForm';
 import { ProjectList } from '@/components/ProjectList';
+import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { useApi } from '@/hooks/useApi';
 import { api, type Project } from '@/lib/api';
@@ -31,46 +35,68 @@ const NAV = [
 
 type Props = { project: Project; projects: Project[]; version: number; onProjectCreated: () => void };
 
-/** The glass down the left: the open project's pages, then every project. Folds to a rail of icons, or away on a phone. */
+/**
+ * The glass down the left: the open project's pages, then every project. Folds to a rail of icons, or away on a phone.
+ * On the rail the logo stays where it is and is the way back (.logo-mark in index.css), and the project's tile takes the
+ * place of its name.
+ */
 export function AppSidebar({ project, projects, version, onProjectCreated }: Props) {
   const { open, isMobile } = useSidebar();
   const labelled = open || isMobile;
   const section = useLocation().pathname.split('/')[2] ?? '';
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
+
+  const created = ({ slug }: Project) => {
+    setCreating(false);
+    onProjectCreated();
+    navigate(`/${slug}`);
+  };
 
   return (
-    <Sidebar collapsible="icon" value={section} aria-label="DevLog">
-      <SidebarHeader>
-        <div className="flex h-8.5 items-center justify-between">
-          {labelled && <Link to={`/${project.slug}`} className="animate-fade rounded-lg px-1.5"><Logo /></Link>}
-          <SidebarTrigger />
-        </div>
-      </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel><span>{project.name}</span></SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {NAV.map(({ section: to, label, icon: Icon }) => (
-                <SidebarMenuItem key={label}>
-                  <SidebarMenuButton value={to} tooltip={label} render={<Link to={`/${project.slug}${to && `/${to}`}`} />}>
-                    <Icon strokeWidth={1.75} />
-                    <span>{label}</span>
-                  </SidebarMenuButton>
-                  {to === 'tasks' && <ActiveCount key={project.slug} slug={project.slug} version={version} />}
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <ProjectList current={project} projects={projects} onCreated={onProjectCreated} />
-      </SidebarContent>
-      <SidebarFooter>
-        <div className={`flex items-center ${labelled ? 'justify-between' : 'justify-center'}`}>
-          {labelled && <ThemeSwitcher />}
-          <SettingsButton slug={project.slug} open={section === 'settings'} />
-        </div>
-      </SidebarFooter>
-    </Sidebar>
+    <>
+      <Sidebar collapsible="icon" value={section} aria-label="DevLog">
+        <SidebarHeader>
+          <div className="flex h-8 items-center justify-between">
+            <Link to={`/${project.slug}`} inert={!labelled} className="rounded-lg px-[5px]"><Logo folded={!labelled} /></Link>
+            <SidebarTrigger title={labelled ? 'Fold the sidebar' : 'Open the sidebar'} />
+          </div>
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarGroup>
+            <div className={`flex-none transition-[height] duration-300 ease-settle ${labelled ? 'h-6' : 'h-12 pl-[3px]'}`}>
+              {labelled
+                ? <SidebarGroupLabel className="animate-fade"><span>{project.name}</span></SidebarGroupLabel>
+                : <ProjectSwitcher current={project} projects={projects} onNew={() => setCreating(true)} />}
+            </div>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {NAV.map(({ section: to, label, icon: Icon }) => (
+                  <SidebarMenuItem key={label}>
+                    <SidebarMenuButton value={to} tooltip={label} render={<Link to={`/${project.slug}${to && `/${to}`}`} />}>
+                      <Icon strokeWidth={1.75} />
+                      <span>{label}</span>
+                    </SidebarMenuButton>
+                    {to === 'tasks' && <ActiveCount key={project.slug} slug={project.slug} version={version} />}
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          {labelled && <ProjectList current={project} projects={projects} onNew={() => setCreating(true)} />}
+        </SidebarContent>
+        <SidebarFooter>
+          <div className="flex items-center">
+            {labelled && <ThemeSwitcher />}
+            <div className={`ml-auto flex ${labelled ? '' : 'mr-px'}`}><SettingsButton slug={project.slug} open={section === 'settings'} /></div>
+          </div>
+        </SidebarFooter>
+      </Sidebar>
+      {/* Beside the sidebar, not in it: glass inside glass can't frost the page behind. */}
+      <Modal open={creating} title="New project" onClose={() => setCreating(false)}>
+        <ProjectForm onSaved={created} onCancel={() => setCreating(false)} />
+      </Modal>
+    </>
   );
 }
 
