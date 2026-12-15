@@ -64,6 +64,11 @@ describe('MCP endpoint', () => {
     expect(entries).toMatchObject([{ date: localDate(), updatedBy: 'devlog-test', quote: DAY.quote }]);
   });
 
+  it('tells agents what the developer planned for today', async () => {
+    await app.inject({ method: 'PATCH', url: `/api/projects/devlog/check-ins/${localDate()}`, payload: { plan: 'Ship the overview.' }, headers: LOCAL_WRITE });
+    expect((await call('get_context', { project: 'devlog' })).structuredContent.checkIn).toMatchObject({ plan: 'Ship the overview.', satisfaction: null });
+  });
+
   it('refuses code in the journal', async () => {
     const res = await call('write_journal', { project: 'devlog', ...DAY, overview: 'Ran:\n```\nnpm test\n```' });
     expect(res.isError).toBe(true);

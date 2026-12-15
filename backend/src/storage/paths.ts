@@ -7,5 +7,6 @@ export const projectDir = (slug: string) => `${PROJECTS_DIR}/${slug}`;
 export const projectFile = (slug: string) => `${projectDir(slug)}/project.md`;
 export const journalDir = (slug: string) => `${projectDir(slug)}/journal`;
 export const journalFile = (slug: string, date: string) => `${journalDir(slug)}/${date}.md`;
+export const checkInFile = (slug: string, date: string) => `${projectDir(slug)}/check-ins/${date}.md`;
 export const tasksFile = (slug: string) => `${projectDir(slug)}/tasks/tasks.md`;
 export const historyFile = (slug: string) => `${projectDir(slug)}/tasks/history.md`;

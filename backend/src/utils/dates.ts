@@ -11,6 +11,9 @@ const LONG_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone
 /** "December 14, 2026" */
 export const longDate = (date: string): string => LONG_DATE.format(new Date(`${date}T00:00:00Z`));
 
+/** Midnight on this machine, at the start of the day `at` is in. */
+export const startOfDay = (at: Date = new Date()): Date => new Date(at.getFullYear(), at.getMonth(), at.getDate());
+
 export function daysAgo(days: number, from: Date = new Date()): Date {
   const at = new Date(from);
   at.setDate(at.getDate() - days);

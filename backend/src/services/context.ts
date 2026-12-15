@@ -1,6 +1,7 @@
 import { listTasksSchema } from '../schemas/tasks';
 import type { Store } from '../storage/store';
 import { daysAgo, localDate } from '../utils/dates';
+import { getCheckIn, type CheckIn } from './checkIns';
 import { getEntryForAgent, latestEntry, type AgentJournalEntry, type JournalEntry } from './journal';
 import { recentlyDone } from './overview';
 import { getProject, type Project } from './projects';
@@ -14,16 +15,19 @@ export interface AgentContext {
   project: Project;
   journal: AgentJournalEntry | null;
   previousEntry: JournalEntry | null;
+  /** The developer's own plan for today and, by the evening, how it went. Theirs alone: agents read it, never write it. */
+  checkIn: CheckIn | null;
   openTasks: TaskView[];
   recentlyDone: TaskView[];
 }
 
 export async function getContext(store: Store, slug: string): Promise<AgentContext> {
   const today = localDate();
-  const [project, journal, previousEntry, tasks] = await Promise.all([
+  const [project, journal, previousEntry, checkIn, tasks] = await Promise.all([
     getProject(store, slug),
     getEntryForAgent(store, slug, today),
     latestEntry(store, slug, today),
+    getCheckIn(store, slug, today),
     listTasks(store, slug, listTasksSchema.parse({})),
   ]);
   return {
@@ -31,6 +35,7 @@ export async function getContext(store: Store, slug: string): Promise<AgentConte
     project,
     journal,
     previousEntry,
+    checkIn,
     openTasks: tasks.filter((task) => task.status !== 'done'),
     recentlyDone: recentlyDone(tasks, daysAgo(DONE_WINDOW_DAYS).toISOString()),
   };

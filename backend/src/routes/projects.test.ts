@@ -3,6 +3,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import { buildTestApp, LOCAL_WRITE, tempDataDir } from '../test/helpers';
+import { localDate } from '../utils/dates';
 
 describe('projects', () => {
   let app: FastifyInstance;
@@ -61,6 +62,23 @@ describe('projects', () => {
       recentlyDone: [{ id: 'DEV-002' }],
       counts: { 'in-progress': 1, done: 1, todo: 0 },
     });
+  });
+
+  it('shows the day\'s plan and how it went on the overview', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    await send('POST', '/projects/devlog/tasks', { title: 'Pick a name', status: 'done' });
+    expect(await get('/projects/devlog/overview')).toMatchObject({ checkIn: null, doneToday: [{ id: 'DEV-001' }] });
+
+    await send('PATCH', `/projects/devlog/check-ins/${localDate()}`, { plan: 'Ship it.' });
+    const saved = await send('PATCH', `/projects/devlog/check-ins/${localDate()}`, { reflection: 'Shipped.', satisfaction: 5 });
+    expect(saved.json()).toMatchObject({ date: localDate(), plan: 'Ship it.', reflection: 'Shipped.', satisfaction: 5 });
+
+    const { checkIn, lastDays } = await get('/projects/devlog/overview');
+    expect(checkIn).toMatchObject({ plan: 'Ship it.', satisfaction: 5 });
+    expect(lastDays).toHaveLength(14);
+    expect(lastDays.at(-1)).toEqual({ date: localDate(), satisfaction: 5 });
+    expect(fs.existsSync(path.join(dataDir, `projects/devlog/check-ins/${localDate()}.md`))).toBe(true);
+    expect((await send('PATCH', '/projects/devlog/check-ins/2026-13-01', { plan: 'x' })).statusCode).toBe(400);
   });
 
   it('lists what happened lately, newest first', async () => {

@@ -77,7 +77,8 @@ function registerReadTools(server: McpServer, store: Store) {
   server.registerTool(
     'get_context',
     {
-      description: "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, and tasks finished in the last week.",
+      description:
+        "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, and tasks finished in the last week. `checkIn` is the developer's own plan for today and, by the evening, how they felt it went (satisfaction 1 to 5): let it tell you what the day was for, but it is theirs, so don't copy it into the journal or count a plan as done.",
       inputSchema: { project },
     },
     tool(async ({ project: slug }: InProject) => ({ ...(await getContext(store, slug)) }))

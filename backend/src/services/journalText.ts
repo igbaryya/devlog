@@ -83,6 +83,14 @@ export function placedPassages(content: string): PlacedPassage[] {
   });
 }
 
+/** What is under a `## heading`, as it was written. Null when there is no such section, or nothing in it. */
+export function sectionBody(content: string, heading: string): string | null {
+  const blocks = toBlocks(content);
+  const start = blocks.findIndex((block) => block.text.match(SECTION_HEADING)?.[1].toLowerCase() === heading.toLowerCase());
+  if (start === -1) return null;
+  return toText(blocks.slice(start + 1, sectionEnd(blocks, start))) || null;
+}
+
 const sectionKeyOf = (text: string): SectionKey | undefined => {
   const heading = text.match(SECTION_HEADING)?.[1].toLowerCase();
   return JOURNAL_SECTIONS.find((section) => section.heading.toLowerCase() === heading)?.key;
