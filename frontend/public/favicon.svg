@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#2f4f86"/>
-  <path d="M10 7.5h11A2.5 2.5 0 0 1 23.500 10v12a2.500 2.500 0 0 1-2.500 2.500H10z" fill="#f6f8fc"/>
-  <path d="M10 7.500v17" stroke="#9db4dd" stroke-width="2"/>
-  <path d="M13.500 12.500h6.500M13.500 16h6.500M13.500 19.500h4" stroke="#2f4f86" stroke-width="1.600" stroke-linecap="round"/>
+  <!-- A split log, whose cut face is a D. It grows a ring a day: the outer one is today, the inner one the days it keeps. -->
+  <rect width="32" height="32" rx="8" fill="#2c4f8f"/>
+  <g fill="none" stroke-linejoin="round">
+    <path d="M7.5 6.5H15a9.5 9.5 0 0 1 0 19H7.5z" stroke="#f0b83e" stroke-width="3"/>
+    <path d="M12.25 11.25H15a4.75 4.75 0 0 1 0 9.5h-2.75z" stroke="#f6f8fc" stroke-width="3.5"/>
+  </g>
 </svg>
