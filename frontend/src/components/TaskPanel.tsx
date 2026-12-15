@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { Button, Glass } from 'glisse';
-import { Changelog } from '@/components/Changelog';
 import { Markdown } from '@/components/Markdown';
 import { Modal } from '@/components/Modal';
 import { SubtaskList } from '@/components/SubtaskList';
+import { TaskChangelog } from '@/components/TaskChangelog';
 import { PriorityMenu, StatusMenu } from '@/components/TaskMenus';
 import { useApi } from '@/hooks/useApi';
 import { useEscape } from '@/hooks/useEscape';
@@ -61,7 +61,7 @@ function TaskDetails({ task, actions, onClose }: { task: Task; actions: TaskActi
           <div className="-mx-2"><SubtaskList task={task} actions={actions} /></div>
         </Section>
         <Section title="Changelog">
-          <div className="-mx-2"><Changelog task={task} actions={actions} /></div>
+          <div className="-mx-2"><TaskChangelog task={task} actions={actions} /></div>
         </Section>
         <Section title="History">
           <History taskId={task.id} />

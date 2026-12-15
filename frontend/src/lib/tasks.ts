@@ -24,13 +24,21 @@ export type TaskFilter = { search: string; priority: TaskPriority | null; status
 
 export const NO_FILTER: TaskFilter = { search: '', priority: null, status: null };
 
-export function filterTasks(tasks: Task[], { search, priority, status }: TaskFilter): Task[] {
+/** Whether texts have every word typed in a page's own search field, anywhere in them. */
+export function wordMatcher(search: string): (texts: string[]) => boolean {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return (texts) => {
+    const text = texts.join(' ').toLowerCase();
+    return words.every((word) => text.includes(word));
+  };
+}
+
+export function filterTasks(tasks: Task[], { search, priority, status }: TaskFilter): Task[] {
+  const matches = wordMatcher(search);
   return tasks.filter((task) => {
     if (priority && task.priority !== priority) return false;
     if (status && task.status !== status) return false;
-    const text = [task.id, task.title, task.description, ...task.subtasks.map((s) => s.title), ...task.changelog.flatMap((c) => [c.text, ...c.commits])].join(' ').toLowerCase();
-    return words.every((word) => text.includes(word));
+    return matches([task.id, task.title, task.description, ...task.subtasks.map((s) => s.title), ...task.changelog.flatMap((c) => [c.text, ...c.commits])]);
   });
 }
 

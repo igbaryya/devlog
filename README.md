@@ -91,6 +91,9 @@ You can edit anything, in the portal or in a text editor.
 Every task has a changelog: what is different now, and the commits it is in. Agents add to it as they work, and you can with
 **Add change** in the task.
 
+The **Changelog** page shows every change in the project with the task it was made for, **By day** or **By task**. Its search
+finds changes by their text, a commit, or their task, and a task opens beside the list.
+
 | A commit | In the portal |
 |---|---|
 | `a1b2c3d` | The hash |

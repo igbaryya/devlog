@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { Columns3, List, Plus, SlidersHorizontal } from 'lucide-react';
 import { Button, SearchField } from 'glisse';
 import { Menu, MenuItem } from '@/components/Menu';
@@ -12,7 +11,9 @@ import { TaskForm } from '@/components/TaskForm';
 import { PriorityIcon, StatusIcon } from '@/components/TaskIcons';
 import { TaskList } from '@/components/TaskList';
 import { TaskPanel } from '@/components/TaskPanel';
+import { useOpenTask } from '@/hooks/useOpenTask';
 import { useProject } from '@/hooks/useProject';
+import { useStoredView } from '@/hooks/useStoredView';
 import { useTasks } from '@/hooks/useTasks';
 import { filterTasks, NO_FILTER, PRIORITIES, priorityLabel, STATUSES, statusLabel, type TaskFilter } from '@/lib/tasks';
 
@@ -23,28 +24,13 @@ const VIEWS: SegmentOption<View>[] = [
   { value: 'list', label: 'List', icon: <List size={14} /> },
 ];
 
-const VIEW_KEY = 'devlog-task-view';
-
-function readView(): View {
-  try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'board'; } catch { return 'board'; }
-}
-
 export function Tasks() {
   const { project, version } = useProject();
   const { tasks, actions, error, loading } = useTasks(project.slug, version);
-  const [params, setParams] = useSearchParams();
-  const [view, setView] = useState(readView);
+  const { openId, openTask, open } = useOpenTask(tasks);
+  const [view, setView] = useStoredView('devlog-task-view', VIEWS);
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
   const [creating, setCreating] = useState(false);
-
-  const openId = params.get('task');
-  const openTask = tasks.find((task) => task.id === openId) ?? null;
-  const open = (id: string | null) => setParams(id && id !== openId ? { task: id } : {}, { replace: true });
-
-  const changeView = (next: View) => {
-    setView(next);
-    try { localStorage.setItem(VIEW_KEY, next); } catch { /* still applies for this visit */ }
-  };
 
   // The board's columns are the statuses, so it has no filter for them.
   const shown = filterTasks(tasks, view === 'list' ? filter : { ...filter, status: null });
@@ -57,7 +43,7 @@ export function Tasks() {
         actions={
           <>
             <Filters filter={filter} onChange={setFilter} withStatus={view === 'list'} />
-            <Segmented label="View" value={view} options={VIEWS} onChange={changeView} />
+            <Segmented label="View" value={view} options={VIEWS} onChange={setView} />
             <Button size="md" variant="filled" icon={<Plus />} className="shrink-0" onClick={() => setCreating(true)}>New task</Button>
           </>
         }

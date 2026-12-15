@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Home, ListTodo, Settings } from 'lucide-react';
+import { BookOpen, GitCommitHorizontal, Home, ListTodo, Settings } from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -25,6 +25,7 @@ const NAV = [
   { section: '', label: 'Overview', icon: Home },
   { section: 'journal', label: 'Journal', icon: BookOpen },
   { section: 'tasks', label: 'Tasks', icon: ListTodo },
+  { section: 'changelog', label: 'Changelog', icon: GitCommitHorizontal },
 ];
 
 type Props = { project: Project; projects: Project[]; version: number; onProjectCreated: () => void };

@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Backdrop } from '@/components/Backdrop';
 import { Layout } from '@/components/Layout';
 import { NoticeBar } from '@/components/NoticeBar';
+import { Changelog } from '@/pages/Changelog';
 import { Journal } from '@/pages/Journal';
 import { Overview } from '@/pages/Overview';
 import { Settings } from '@/pages/Settings';
@@ -18,6 +19,7 @@ export default function App() {
           <Route index element={<Overview />} />
           <Route path="journal/:date?" element={<Journal />} />
           <Route path="tasks" element={<Tasks />} />
+          <Route path="changelog" element={<Changelog />} />
           <Route path="settings" element={<Settings />} />
         </Route>
       </Routes>

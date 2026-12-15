@@ -3,6 +3,7 @@ import type { CheckIn, Task } from '@/lib/api';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
 import { askedNow, averageSatisfaction, partOfDay } from '@/lib/checkIn';
 import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
+import { byDay, findChanges } from '@/lib/changelog';
 import { describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
@@ -38,6 +39,35 @@ describe('tasks', () => {
 
   it('names an agent readably', () => {
     expect(['you', 'claude-code'].map(actorLabel)).toEqual(['You', 'Claude Code']);
+  });
+});
+
+describe('changelog', () => {
+  const change = (id: string, date: string | null, text: string, commits: string[] = []) => ({ id, date, by: 'you', text, commits });
+  const tasks = [
+    task('A', { title: 'Currency', changelog: [change('A_c1', '2026-12-10', 'Rates'), change('A_c2', '2026-12-14', 'Switcher', ['acme/web@a1b2c3d']), change('A_c3', '2026-12-14', 'Rounding')] }),
+    task('B', { title: 'Nothing logged' }),
+    task('C', { title: 'Receipts', changelog: [change('C_c1', null, 'By hand'), change('C_c2', '2026-12-15', 'Sent by email')] }),
+  ];
+  const ids = (changes: ReturnType<typeof findChanges>) => changes.map(({ task, entries }) => [task.id, ...entries.map((entry) => entry.id)]);
+
+  it('puts changes under their tasks, the task changed last first', () => {
+    expect(ids(findChanges(tasks, ''))).toEqual([['C', 'C_c2', 'C_c1'], ['A', 'A_c3', 'A_c2', 'A_c1']]);
+  });
+
+  it('finds them by commit, text or task', () => {
+    expect(ids(findChanges(tasks, 'a1b2c3d'))).toEqual([['A', 'A_c2']]);
+    expect(ids(findChanges(tasks, 'receipts email'))).toEqual([['C', 'C_c2']]);
+    expect(ids(findChanges(tasks, 'currency'))).toEqual([['A', 'A_c3', 'A_c2', 'A_c1']]);
+  });
+
+  it('shows a task under each day it changed, and those without a date last', () => {
+    expect(byDay(findChanges(tasks, '')).map(({ date, changes }) => [date, ...ids(changes).flat()])).toEqual([
+      ['2026-12-15', 'C', 'C_c2'],
+      ['2026-12-14', 'A', 'A_c3', 'A_c2'],
+      ['2026-12-10', 'A', 'A_c1'],
+      [null, 'C', 'C_c1'],
+    ]);
   });
 });
 

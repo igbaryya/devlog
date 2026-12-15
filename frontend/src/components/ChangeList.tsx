@@ -1,0 +1,54 @@
+import { useState } from 'react';
+import { PenLine, X } from 'lucide-react';
+import { ChangeForm } from '@/components/ChangeForm';
+import type { TaskActions } from '@/hooks/useTasks';
+import type { ChangelogEntry, ChangelogInput } from '@/lib/api';
+import { describeCommit } from '@/lib/commits';
+
+type Props = { taskId: string; entries: ChangelogEntry[]; byline: (entry: ChangelogEntry) => string; actions: TaskActions };
+
+/** Changes of one task, each with the commits it is in. `byline` is what stands before the commits, such as who and when. */
+export function ChangeList({ taskId, entries, byline, actions }: Props) {
+  return (
+    <ul>
+      {entries.map((entry) => (
+        <ChangeRow
+          key={entry.id}
+          entry={entry}
+          byline={byline(entry)}
+          onSave={(input) => actions.updateChange(taskId, entry.id, input)}
+          onRemove={() => actions.removeChange(taskId, entry.id)}
+        />
+      ))}
+    </ul>
+  );
+}
+
+type RowProps = { entry: ChangelogEntry; byline: string; onSave: (input: ChangelogInput) => Promise<boolean>; onRemove: () => void };
+
+function ChangeRow({ entry, byline, onSave, onRemove }: RowProps) {
+  const [editing, setEditing] = useState(false);
+  if (editing) return <li><ChangeForm entry={entry} submitLabel="Save" onSave={onSave} onClose={() => setEditing(false)} /></li>;
+  return (
+    <li className="group flex items-start gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/60">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm leading-snug break-words">{entry.text}</p>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+          <span>{byline}</span>
+          {entry.commits.map((commit) => <Commit key={commit} commit={commit} />)}
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+        <button type="button" onClick={() => setEditing(true)} aria-label={`Edit ${entry.id}`} title="Edit" className="rounded p-0.5 text-muted-foreground hover:text-foreground"><PenLine size={13} /></button>
+        <button type="button" onClick={onRemove} aria-label={`Delete ${entry.id}`} title="Delete" className="rounded p-0.5 text-muted-foreground hover:text-destructive"><X size={13} /></button>
+      </div>
+    </li>
+  );
+}
+
+function Commit({ commit }: { commit: string }) {
+  const { label, url } = describeCommit(commit);
+  const className = 'rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] break-all';
+  if (!url) return <span title={commit} className={className}>{label}</span>;
+  return <a href={url} target="_blank" rel="noreferrer" title={`Open ${commit} on GitHub`} className={`${className} text-primary hover:underline`}>{label}</a>;
+}
