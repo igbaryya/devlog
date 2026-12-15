@@ -50,7 +50,7 @@ export function Overview() {
               nextSteps={data.latestEntry && sectionOf(data.latestEntry.content, 'Next Steps')}
               onSaved={showSaved}
             />
-            {data.memory && <MemoryCard key={project.slug} slug={project.slug} memory={data.memory} />}
+            {data.memory && <MemoryCard slug={project.slug} memory={data.memory} />}
             <LatestEntry slug={project.slug} entry={data.latestEntry} />
           </div>
           <div className="pane divide-y divide-border px-6 *:py-6">
