@@ -5,7 +5,7 @@ import { Markdown } from '@/components/Markdown';
 import { Modal } from '@/components/Modal';
 import { SubtaskList } from '@/components/SubtaskList';
 import { TaskChangelog } from '@/components/TaskChangelog';
-import { PriorityMenu, StatusMenu } from '@/components/TaskMenus';
+import { GroupMenu, PriorityMenu, StatusMenu } from '@/components/TaskMenus';
 import { useApi } from '@/hooks/useApi';
 import { useEscape } from '@/hooks/useEscape';
 import { useInlineEdit } from '@/hooks/useInlineEdit';
@@ -20,7 +20,7 @@ import { formatDateTime, formatShortDay, timeAgo } from '@/lib/time';
 const SLIDE_MS = 260;
 
 /** The open task, on a sheet of glass that slides in over the right edge. The board behind it stays usable: clicking another card switches to it. */
-export function TaskPanel({ task, actions, onClose }: { task: Task | null; actions: TaskActions; onClose: () => void }) {
+export function TaskPanel({ task, groups, actions, onClose }: { task: Task | null; groups: string[]; actions: TaskActions; onClose: () => void }) {
   const shown = useLinger(task, SLIDE_MS);
   useEscape(onClose);
 
@@ -32,14 +32,14 @@ export function TaskPanel({ task, actions, onClose }: { task: Task | null; actio
     >
       {shown && (
         <Glass className="glass-panel h-full rounded-[1.375rem]">
-          <TaskDetails key={shown.id} task={shown} actions={actions} onClose={onClose} />
+          <TaskDetails key={shown.id} task={shown} groups={groups} actions={actions} onClose={onClose} />
         </Glass>
       )}
     </aside>
   );
 }
 
-function TaskDetails({ task, actions, onClose }: { task: Task; actions: TaskActions; onClose: () => void }) {
+function TaskDetails({ task, groups, actions, onClose }: { task: Task; groups: string[]; actions: TaskActions; onClose: () => void }) {
   return (
     <div className="flex h-full animate-fade flex-col">
       <header className="flex items-center justify-between gap-2 px-6 pt-4">
@@ -52,7 +52,7 @@ function TaskDetails({ task, actions, onClose }: { task: Task; actions: TaskActi
       <div className="flex-1 space-y-7 overflow-y-auto px-6 pt-1 pb-10">
         <div>
           <Title task={task} actions={actions} />
-          <Fields task={task} actions={actions} />
+          <Fields task={task} groups={groups} actions={actions} />
         </div>
         <Section title="Description">
           <Description task={task} actions={actions} />
@@ -101,13 +101,15 @@ function Title({ task, actions }: { task: Task; actions: TaskActions }) {
 /** Typing a year passes through years like 0002 and 0020, which are valid dates nobody means. */
 const isWholeDate = (value: string) => value === '' || value >= '2000';
 
-function Fields({ task, actions }: { task: Task; actions: TaskActions }) {
+function Fields({ task, groups, actions }: { task: Task; groups: string[]; actions: TaskActions }) {
   return (
     <dl className="mt-4 grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-y-1 text-sm [&>dt]:text-muted-foreground">
       <dt>Status</dt>
       <dd><StatusMenu status={task.status} onChange={(status) => actions.update(task.id, { status })} /></dd>
       <dt>Priority</dt>
       <dd><PriorityMenu priority={task.priority} onChange={(priority) => actions.update(task.id, { priority })} /></dd>
+      <dt>Group</dt>
+      <dd><GroupMenu group={task.group} groups={groups} onChange={(group) => actions.update(task.id, { group })} /></dd>
       <dt>Due</dt>
       <dd>
         <input

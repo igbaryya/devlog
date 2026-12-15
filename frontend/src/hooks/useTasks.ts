@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useApi } from '@/hooks/useApi';
 import { api, type ChangelogInput, type SubtaskPatch, type Task, type TaskInput, type TaskPatch } from '@/lib/api';
 import { notifyError } from '@/lib/notice';
-import { moveTask } from '@/lib/tasks';
+import { groupNames, moveTask } from '@/lib/tasks';
 
 export type TaskActions = {
   create: (input: TaskInput) => Promise<boolean>;
   update: (id: string, patch: TaskPatch) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
+  renameGroup: (group: string, name: string) => Promise<boolean>;
   addSubtask: (taskId: string, title: string) => Promise<boolean>;
   updateSubtask: (taskId: string, id: string, patch: SubtaskPatch) => Promise<boolean>;
   removeSubtask: (taskId: string, id: string) => Promise<boolean>;
@@ -47,6 +48,11 @@ export function useTasks(slug: string, version: number) {
     create: (input) => run(() => api.tasks.create(slug, input)),
     update: (id, patch) => run(() => api.tasks.update(slug, id, patch), expectUpdate(tasks, id, patch)),
     remove: (id) => run(() => api.tasks.remove(slug, id), tasks.filter((task) => task.id !== id)),
+    renameGroup: (group, name) =>
+      run(
+        () => api.tasks.renameGroup(slug, group, name),
+        tasks.map((task) => (task.group === group ? { ...task, group: name } : task))
+      ),
     addSubtask: (taskId, title) => run(() => api.subtasks.create(slug, taskId, title)),
     updateSubtask: (taskId, id, patch) =>
       run(
@@ -67,7 +73,7 @@ export function useTasks(slug: string, version: number) {
       ),
   };
 
-  return { tasks, actions, error, loading: loading && !data };
+  return { tasks, groups: groupNames(tasks), actions, error, loading: loading && !data };
 }
 
 function expectUpdate(tasks: Task[], id: string, { beforeId, ...fields }: TaskPatch): Task[] {

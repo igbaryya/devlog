@@ -1,7 +1,7 @@
 import { Check, X } from 'lucide-react';
+import { InlineName } from '@/components/InlineName';
 import { QuickAdd } from '@/components/QuickAdd';
 import type { TaskActions } from '@/hooks/useTasks';
-import { useInlineEdit } from '@/hooks/useInlineEdit';
 import type { Subtask, Task } from '@/lib/api';
 
 /** A task's subtasks: check, rename, delete, add. */
@@ -30,8 +30,6 @@ function SubtaskRow({ subtask, onToggle, onRename, onRemove }: {
   onRename: (title: string) => Promise<boolean>;
   onRemove: () => void;
 }) {
-  const title = useInlineEdit(subtask.title, '', onRename);
-
   return (
     <li className="group flex items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-muted/60">
       <button
@@ -46,14 +44,12 @@ function SubtaskRow({ subtask, onToggle, onRename, onRemove }: {
       >
         <Check size={11} strokeWidth={3} className={`transition-transform duration-200 ${subtask.done ? 'scale-100' : 'scale-0'}`} />
       </button>
-      <input
-        value={title.text}
-        onChange={(e) => title.change(e.target.value)}
-        onBlur={() => (title.text.trim() ? title.commit() : title.cancel())}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        aria-label={`Title of ${subtask.id}`}
+      <InlineName
+        name={subtask.title}
+        label={`Title of ${subtask.id}`}
         maxLength={300}
-        className={`min-w-0 flex-1 truncate bg-transparent py-0.5 text-sm transition-colors focus:outline-none ${subtask.done ? 'text-muted-foreground line-through decoration-muted-foreground/50' : ''}`}
+        onRename={onRename}
+        className={`min-w-0 flex-1 truncate py-0.5 text-sm ${subtask.done ? 'text-muted-foreground line-through decoration-muted-foreground/50' : ''}`}
       />
       <span className="font-mono text-[11px] text-muted-foreground/80">{subtask.id.split('_')[1]}</span>
       <button type="button" onClick={onRemove} aria-label={`Delete ${subtask.id}`} className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100">

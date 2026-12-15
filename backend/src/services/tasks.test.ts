@@ -13,6 +13,7 @@ import {
   deleteTask,
   getTask,
   listTasks,
+  renameGroup,
   updateChangelogEntry,
   updateSubtask,
   updateTask,
@@ -102,6 +103,43 @@ describe('tasks', () => {
     const { history, subtasks } = await getTask(store, 'devlog', 'DEV-001');
     expect(subtasks[0].done).toBe(true);
     expect(history[0]).toMatchObject({ actor: 'you', text: 'Completed subtask “step”' });
+  });
+
+  describe('groups', () => {
+    const groups = async () => (await listTasks(store, 'devlog')).map((t) => t.group);
+
+    it('puts a task in no group until one is named, and moves it', async () => {
+      expect((await create('Build search')).group).toBe('Untitled');
+      await updateTask(store, 'devlog', 'DEV-001', { group: 'Search' }, agent);
+      expect(await getTask(store, 'devlog', 'DEV-001')).toMatchObject({ group: 'Search', history: [{ text: 'Moved from the group “Untitled” to “Search”' }, {}] });
+    });
+
+    it('takes a name in other letters for the group that is there', async () => {
+      await create('Build search', { group: 'Search' });
+      await create('Rank results', { group: 'search' });
+      await create('Write docs', { group: 'untitled' });
+      await updateTask(store, 'devlog', 'DEV-003', { group: 'SEARCH' }, agent);
+      expect(await groups()).toEqual(['Search', 'Search', 'Search']);
+    });
+
+    it('renames a group with all its tasks, which did not change themselves', async () => {
+      const { updated } = await create('Build search');
+      await create('Rank results');
+      await create('Write docs', { group: 'Docs' });
+      expect(await renameGroup(store, 'devlog', { group: 'Untitled', name: 'Search' }, uiActor)).toEqual({ group: 'Search' });
+      expect(await groups()).toEqual(['Search', 'Search', 'Docs']);
+      expect(await getTask(store, 'devlog', 'DEV-001')).toMatchObject({ updated, history: { length: 1 } });
+    });
+
+    it('changes only the letters of a name, and joins two groups under one', async () => {
+      await create('Build search', { group: 'search' });
+      await create('Write docs', { group: 'Docs' });
+      await renameGroup(store, 'devlog', { group: 'search', name: 'Search' }, uiActor);
+      expect(await groups()).toEqual(['Search', 'Docs']);
+      await renameGroup(store, 'devlog', { group: 'Search', name: 'docs' }, uiActor);
+      expect(await groups()).toEqual(['Docs', 'Docs']);
+      await expect(renameGroup(store, 'devlog', { group: 'Search', name: 'x' }, uiActor)).rejects.toThrow('Group “Search” not found');
+    });
   });
 
   describe('changelog', () => {

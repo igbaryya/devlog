@@ -1,5 +1,15 @@
 import { isDeepStrictEqual } from 'util';
-import type { CreateChangelogEntryInput, CreateTaskInput, ListTasksInput, TaskStatus, UpdateChangelogEntryInput, UpdateSubtaskInput, UpdateTaskInput } from '../schemas/tasks';
+import {
+  DEFAULT_GROUP,
+  type CreateChangelogEntryInput,
+  type CreateTaskInput,
+  type ListTasksInput,
+  type RenameGroupInput,
+  type TaskStatus,
+  type UpdateChangelogEntryInput,
+  type UpdateSubtaskInput,
+  type UpdateTaskInput,
+} from '../schemas/tasks';
 import { tasksFile } from '../storage/paths';
 import type { Store } from '../storage/store';
 import { DEVELOPER, type Actor } from '../utils/actor';
@@ -39,15 +49,16 @@ async function readTasks(store: Store, slug: string): Promise<TaskFile> {
   return parseTasks((await store.read(tasksFile(slug))) ?? '', tasksFile(slug));
 }
 
-type Change<T> = { taskId: string; events: string[]; result: T };
+/** `events` go into the history of the task they are about. A change that is about no task in particular has none. */
+type Change<T> = { result: T; taskId?: string; events?: string[] };
 
 /** The only way tasks change: read, change and write back while holding the project's lock, then record what happened. */
 function changeTasks<T>(store: Store, slug: string, actor: Actor, change: (file: TaskFile) => Change<T>): Promise<T> {
   return store.withLock(slug, async () => {
     const file = await readTasks(store, slug);
-    const { taskId, events, result } = change(file);
+    const { result, taskId, events = [] } = change(file);
     await store.write(tasksFile(slug), renderTasks(slug, file));
-    await recordHistory(store, slug, actor, taskId, events);
+    if (taskId) await recordHistory(store, slug, actor, taskId, events);
     return result;
   });
 }
@@ -92,6 +103,7 @@ export function createTask(store: Store, slug: string, input: CreateTaskInput, a
     const task: Task = {
       ...fields,
       id,
+      group: groupNamed(file.tasks, fields.group),
       created: localDate(),
       updated: now,
       completed: fields.status === 'done' ? now : null,
@@ -123,6 +135,7 @@ export function updateTask(store: Store, slug: string, id: string, input: Update
       throw badRequest(`Say in note what confirmed that ${id} is finished. If it isn't confirmed yet, use in-review or in-progress`);
     }
 
+    if (patch.group) patch.group = groupNamed(file.tasks, patch.group);
     const events = describeChanges(task, patch);
     if (patch.status && patch.status !== task.status) task.completed = patch.status === 'done' ? new Date().toISOString() : null;
     Object.assign(task, patch);
@@ -144,6 +157,7 @@ function describeChanges(task: Task, patch: Partial<Task>): string[] {
   return [
     changed('status') && `Moved from ${STATUS_LABEL[task.status]} to ${STATUS_LABEL[patch.status!]}`,
     changed('priority') && `Changed the priority from ${task.priority} to ${patch.priority}`,
+    changed('group') && `Moved from the group “${task.group}” to “${patch.group}”`,
     changed('title') && `Renamed to “${patch.title}”`,
     changed('description') && 'Edited the description',
     changed('due') && (patch.due ? `Set the due date to ${patch.due}` : 'Removed the due date'),
@@ -173,6 +187,33 @@ export function deleteTask(store: Store, slug: string, id: string, actor: Actor)
     return { taskId: id, events: [`Deleted “${task.title}”`], result: { deleted: id } };
   });
 }
+
+// ---------------------------------------------------------------------------
+// Groups
+// ---------------------------------------------------------------------------
+
+/** A group is the tasks that name it. A name that differs only in upper and lower case is the group that is there already. */
+function groupNamed(tasks: Task[], name: string): string {
+  const existing = [DEFAULT_GROUP, ...tasks.map((task) => task.group)];
+  return existing.find((group) => group.toLowerCase() === name.toLowerCase()) ?? name;
+}
+
+/** With the name of another group, the two become one. It is the group that changes, so its tasks get no line in their history and don't count as updated. */
+export function renameGroup(store: Store, slug: string, { group, name }: RenameGroupInput, actor: Actor): Promise<{ group: string }> {
+  return changeTasks(store, slug, actor, (file) => {
+    const members = file.tasks.filter((task) => task.group === group);
+    if (!members.length) throw notFound(`Group “${group}”`);
+    const renamed = groupNamed(file.tasks.filter((task) => task.group !== group), name);
+    members.forEach((task) => {
+      task.group = renamed;
+    });
+    return { result: { group: renamed } };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// What a task holds
+// ---------------------------------------------------------------------------
 
 /** Changes to what a task holds answer with the whole task, which is what the portal shows them in. */
 function changeParts(store: Store, slug: string, taskId: string, actor: Actor, change: (task: Task) => string[]): Promise<TaskView> {

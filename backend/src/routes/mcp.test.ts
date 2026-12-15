@@ -97,6 +97,13 @@ describe('MCP endpoint', () => {
     expect(viaRest.history.map((e: any) => e.actor)).toEqual(['devlog-test', 'devlog-test', 'devlog-test']);
   });
 
+  it('lets an agent put a task in a group, and shows it the groups there are', async () => {
+    const { task } = (await call('create_task', { project: 'devlog', title: 'Show the shortcuts', group: 'Keyboard' })).structuredContent;
+    await call('update_task', { project: 'devlog', id: 'DEV-001', group: 'keyboard' });
+    expect((await call('get_context', { project: 'devlog' })).structuredContent.openTasks).toMatchObject([{ id: 'DEV-001', group: 'Keyboard' }, { id: task.id, group: 'Keyboard' }]);
+    await call('delete_task', { project: 'devlog', id: task.id });
+  });
+
   it('logs what changed for a task, with its commits, and finds the task by one of them', async () => {
     const entry = { text: 'Every action has a key', commits: ['acme/web@a1b2c3d'] };
     const { task } = (await call('create_changelog_entry', { project: 'devlog', taskId: 'DEV-001', ...entry })).structuredContent;

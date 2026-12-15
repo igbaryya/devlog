@@ -62,7 +62,7 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | `get_journal` / `write_journal` | Read a day's entry; create it, or rework the sections that changed |
 | `search` | Passages in the journal and tasks, by what they are about |
 | `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its changelog and history |
-| `create_task` / `update_task` / `delete_task` | Tasks |
+| `create_task` / `update_task` / `delete_task` | Tasks, and the group each is in |
 | `create_subtask` / `update_subtask` / `delete_subtask` | Subtasks |
 | `create_changelog_entry` / `update_changelog_entry` / `delete_changelog_entry` | What changed for a task, with its commits |
 
@@ -94,6 +94,16 @@ Both are above the open day in the **Journal**.
   rest of the window.
 - **Email** opens a draft in your own mail app, with the entry as plain text. You choose who gets it; DevLog sends nothing
   itself.
+
+## Groups
+
+A task is in one group, such as a feature or a release, and in **Untitled** until it gets one. You or an agent can put it in
+another; a name that isn't there yet makes a new group.
+
+- **List** shows the tasks under their groups. Click a group's name to change it for all its tasks. Naming **Untitled** does
+  the same, and the name of another group joins the two.
+- **Board** shows the group on each card, except for Untitled.
+- A group exists as long as a task is in it. `Search` and `search` are the same group.
 
 ## Changelog
 

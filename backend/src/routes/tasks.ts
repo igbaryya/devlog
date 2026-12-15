@@ -6,6 +6,7 @@ import {
   createSubtaskSchema,
   createTaskSchema,
   listTasksSchema,
+  renameGroupSchema,
   subtaskParamsSchema,
   taskParamsSchema,
   updateChangelogEntrySchema,
@@ -21,6 +22,7 @@ import {
   deleteTask,
   getTask,
   listTasks,
+  renameGroup,
   updateChangelogEntry,
   updateSubtask,
   updateTask,
@@ -52,6 +54,11 @@ export async function tasksRoutes(fastify: FastifyInstance) {
   fastify.delete('/projects/:slug/tasks/:id', async (request) => {
     const { slug, id } = taskParamsSchema.parse(request.params);
     return deleteTask(fastify.store, slug, id, uiActor);
+  });
+
+  fastify.patch('/projects/:slug/task-groups', async (request) => {
+    const { slug } = projectParamsSchema.parse(request.params);
+    return renameGroup(fastify.store, slug, renameGroupSchema.parse(request.body), uiActor);
   });
 
   fastify.post('/projects/:slug/tasks/:id/subtasks', async (request, reply) => {

@@ -20,6 +20,10 @@ export const PRIORITIES: { value: TaskPriority; label: string }[] = [
 export const statusLabel = (status: TaskStatus) => STATUSES.find((s) => s.value === status)!.label;
 export const priorityLabel = (priority: TaskPriority) => PRIORITIES.find((p) => p.value === priority)!.label;
 
+/** The group of every task that wasn't put in one. */
+export const DEFAULT_GROUP = 'Untitled';
+export const GROUP_MAX_LENGTH = 60;
+
 export type TaskFilter = { search: string; priority: TaskPriority | null; status: TaskStatus | null };
 
 export const NO_FILTER: TaskFilter = { search: '', priority: null, status: null };
@@ -38,7 +42,7 @@ export function filterTasks(tasks: Task[], { search, priority, status }: TaskFil
   return tasks.filter((task) => {
     if (priority && task.priority !== priority) return false;
     if (status && task.status !== status) return false;
-    return matches([task.id, task.title, task.description, ...task.subtasks.map((s) => s.title), ...task.changelog.flatMap((c) => [c.text, ...c.commits])]);
+    return matches([task.id, task.title, task.group, task.description, ...task.subtasks.map((s) => s.title), ...task.changelog.flatMap((c) => [c.text, ...c.commits])]);
   });
 }
 
@@ -80,6 +84,20 @@ export function sortTasks(tasks: Task[], sort: TaskSort | null): Task[] {
     if (first === null || second === null) return Number(first === null) - Number(second === null);
     return direction * compare(first, second);
   });
+}
+
+/** Every group there is, by name. Tasks in none come last, and there is always a place for them. */
+export function groupNames(tasks: Task[]): string[] {
+  const named = new Set(tasks.map((task) => task.group).filter((group) => group !== DEFAULT_GROUP));
+  return [...[...named].sort(compare), DEFAULT_GROUP];
+}
+
+export type TaskGroup = { group: string; tasks: Task[] };
+
+/** Tasks under their groups, in the order they came. Without any tasks there is still one group to add to. */
+export function groupTasks(tasks: Task[]): TaskGroup[] {
+  const groups = groupNames(tasks).map((group) => ({ group, tasks: tasks.filter((task) => task.group === group) }));
+  return tasks.length ? groups.filter((group) => group.tasks.length) : groups;
 }
 
 /** After a press on a column's header: ascending, then descending, then the list's own order again. */

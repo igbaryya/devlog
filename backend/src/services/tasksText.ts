@@ -1,4 +1,4 @@
-import { TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } from '../schemas/tasks';
+import { DEFAULT_GROUP, TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } from '../schemas/tasks';
 import { dumpYaml, normalizeText, parseDocument, parseYaml, renderDocument, type Metadata } from '../storage/frontmatter';
 import { DEVELOPER } from '../utils/actor';
 import { unreadable } from '../utils/errors';
@@ -32,6 +32,8 @@ export interface Task {
   description: string;
   status: TaskStatus;
   priority: TaskPriority;
+  /** Tasks with the same one are listed together. */
+  group: string;
   created: string;
   updated: string | null;
   due: string | null;
@@ -84,7 +86,7 @@ export function parseTasks(text: string, file: string): TaskFile {
 }
 
 function toTask(data: Metadata, body: string, file: string): Task {
-  const { id, title, status, priority, created, updated, due, completed, next_subtask, next_change, ...extra } = data;
+  const { id, title, status, priority, group, created, updated, due, completed, next_subtask, next_change, ...extra } = data;
   const taskId = String(id);
   const { description, items, changes } = splitBody(body);
   const subtasks = withIds(items, next_subtask, (number) => subtaskId(taskId, number));
@@ -96,6 +98,7 @@ function toTask(data: Metadata, body: string, file: string): Task {
     description,
     status: oneOf(TASK_STATUSES, status ?? 'todo', `${taskId} has the status`, file),
     priority: oneOf(TASK_PRIORITIES, priority ?? 'medium', `${taskId} has the priority`, file),
+    group: String(group ?? DEFAULT_GROUP),
     created: String(created ?? ''),
     updated: updated ? String(updated) : null,
     due: due ? String(due) : null,
@@ -159,8 +162,8 @@ export function renderTasks(project: string, { next, tasks }: TaskFile): string 
 }
 
 function renderTask(task: Task): string {
-  const { id, title, status, priority, created, updated, due, completed, nextSubtask, nextChange, description, extra } = task;
-  const metadata = { id, title, status, priority, created, updated, due, completed, next_subtask: countOf(nextSubtask), next_change: countOf(nextChange), ...extra };
+  const { id, title, status, priority, group, created, updated, due, completed, nextSubtask, nextChange, description, extra } = task;
+  const metadata = { id, title, status, priority, group: group === DEFAULT_GROUP ? null : group, created, updated, due, completed, next_subtask: countOf(nextSubtask), next_change: countOf(nextChange), ...extra };
   const body = [`# ${title}`, description && `## Description\n\n${escapeMetadata(description)}`, renderSubtasks(task), renderChangelog(task)].filter(Boolean).join('\n\n');
   return `---\n${dumpYaml(metadata)}\n---\n\n${body}\n`;
 }

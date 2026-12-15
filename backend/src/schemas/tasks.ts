@@ -5,18 +5,22 @@ import { projectParamsSchema } from './projects';
 /** In the order work moves through them, which is the order the board shows. */
 export const TASK_STATUSES = ['backlog', 'todo', 'in-progress', 'in-review', 'done', 'blocked'] as const;
 export const TASK_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
+/** The group of every task that wasn't put in one. */
+export const DEFAULT_GROUP = 'Untitled';
 
 export const taskIdSchema = z.string().regex(/^[A-Z0-9-]{2,3}-\d{3,}$/, 'expected a task ID such as DEV-001').describe('Task ID, e.g. DEV-001');
 export const subtaskIdSchema = z.string().regex(/^[A-Z0-9-]{2,3}-\d{3,}_s\d+$/, 'expected a subtask ID such as DEV-001_s1').describe('Subtask ID, e.g. DEV-001_s1');
 export const changelogEntryIdSchema = z.string().regex(/^[A-Z0-9-]{2,3}-\d{3,}_c\d+$/, 'expected a changelog entry ID such as DEV-001_c1').describe('Changelog entry ID, e.g. DEV-001_c1');
 
 const oneLine = z.string().trim().min(1).max(300).refine((text) => !text.includes('\n'), 'must be a single line');
+const groupName = oneLine.max(60);
 
 const taskFields = {
   title: oneLine.describe('What has to happen, as a short action'),
   description: z.string().trim().max(20_000).describe('What and why, in Markdown'),
   status: z.enum(TASK_STATUSES),
   priority: z.enum(TASK_PRIORITIES),
+  group: groupName.describe(`The group the task is listed under, such as a feature or a release. Use a group other tasks are in when one fits, by the same name; a new name makes a new group. "${DEFAULT_GROUP}" is for tasks that belong to none`),
   due: dateSchema.nullable(),
 };
 
@@ -28,6 +32,7 @@ export const createTaskSchema = z.object({
   description: taskFields.description.default(''),
   status: taskFields.status.default('todo'),
   priority: taskFields.priority.default('medium'),
+  group: taskFields.group.default(DEFAULT_GROUP),
   due: taskFields.due.default(null),
   subtasks: z.array(oneLine).max(50).default([]).describe('Titles of subtasks to create with it'),
   allowDuplicate: z.boolean().default(false).describe('Create it even though another task has the same title'),
@@ -38,6 +43,8 @@ export const updateTaskSchema = z.object({ ...taskFields }).partial().extend({
   note,
   revision,
 });
+
+export const renameGroupSchema = z.object({ group: groupName, name: groupName });
 
 export const listTasksSchema = z.object({
   status: z.enum(TASK_STATUSES).optional(),
@@ -78,6 +85,7 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
+export type RenameGroupInput = z.infer<typeof renameGroupSchema>;
 export type ListTasksInput = z.infer<typeof listTasksSchema>;
 export type UpdateSubtaskInput = z.infer<typeof updateSubtaskSchema>;
 export type CreateChangelogEntryInput = z.infer<typeof createChangelogEntrySchema>;

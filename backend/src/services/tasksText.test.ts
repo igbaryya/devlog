@@ -9,6 +9,7 @@ const task = (fields: Partial<Task> = {}): Task => ({
   description: 'Improve the way users navigate between projects.',
   status: 'in-progress',
   priority: 'high',
+  group: 'Untitled',
   created: '2026-12-14',
   updated: null,
   due: null,
@@ -85,6 +86,12 @@ Improve the way users navigate between projects.
   it('brings back titles that mean something in YAML, and fields added by hand', () => {
     const original = task({ title: 'fix: "quotes" # and — 100%: yes', extra: { area: 'board', tags: ['ui', 'dnd'] } });
     expect(roundTrip(original).tasks[0]).toEqual(original);
+  });
+
+  it('keeps the group, and leaves it out of the file for a task in none', () => {
+    const grouped = task({ group: 'Release 2: search' });
+    expect(roundTrip(grouped).tasks[0]).toEqual(grouped);
+    expect(renderTasks('devlog', { next: 2, tasks: [task()] })).not.toContain('group:');
   });
 
   it('gives a subtask typed by hand the next free ID', () => {

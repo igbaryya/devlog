@@ -7,10 +7,10 @@ import { byDay, countChanges, findChanges } from '@/lib/changelog';
 import { byRepo, describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
-import { actorLabel, filterTasks, moveTask, nextSort, NO_FILTER, sortTasks, tasksIn, type SortColumn } from '@/lib/tasks';
+import { actorLabel, filterTasks, groupNames, groupTasks, moveTask, nextSort, NO_FILTER, sortTasks, tasksIn, type SortColumn } from '@/lib/tasks';
 
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
-  id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], changelog: [], revision: '', ...fields,
+  id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', group: 'Untitled', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], changelog: [], revision: '', ...fields,
 });
 
 describe('tasks', () => {
@@ -35,6 +35,24 @@ describe('tasks', () => {
   it('finds a task by the commit in its changelog', () => {
     const logged = task('E', { changelog: [{ id: 'E_c1', date: null, by: 'you', text: 'Cards can be dragged', commits: ['acme/web@a1b2c3d'] }] });
     expect(filterTasks([...tasks, logged], { ...NO_FILTER, search: 'a1b2c3d' })).toEqual([logged]);
+  });
+
+  describe('groups', () => {
+    const grouped = [task('A'), task('B', { group: 'Release 10' }), task('C', { group: 'Release 9' }), task('D', { group: 'Release 10' })];
+
+    it('lists them by name with the tasks in none last, and keeps the order inside', () => {
+      expect(groupTasks(grouped).map(({ group, tasks }) => [group, ...tasks.map((t) => t.id)])).toEqual([['Release 9', 'C'], ['Release 10', 'B', 'D'], ['Untitled', 'A']]);
+    });
+
+    it('always offers a way out of a group, but only lists groups with tasks', () => {
+      expect(groupNames([grouped[1]])).toEqual(['Release 10', 'Untitled']);
+      expect(groupTasks([grouped[1]]).map(({ group }) => group)).toEqual(['Release 10']);
+      expect(groupTasks([])).toEqual([{ group: 'Untitled', tasks: [] }]);
+    });
+
+    it('finds tasks by their group', () => {
+      expect(filterTasks(grouped, { ...NO_FILTER, search: 'release 9' }).map((t) => t.id)).toEqual(['C']);
+    });
   });
 
   describe('sorting the list', () => {

@@ -53,6 +53,8 @@ export type Task = {
   description: string;
   status: TaskStatus;
   priority: TaskPriority;
+  /** Tasks with the same one are listed together. */
+  group: string;
   created: string;
   updated: string | null;
   due: string | null;
@@ -67,8 +69,8 @@ export type Task = {
 export type TaskEvent = { at: string; taskId: string; actor: string; text: string };
 export type TaskDetails = Task & { history: TaskEvent[] };
 
-export type TaskInput = Pick<Task, 'title'> & Partial<Pick<Task, 'description' | 'status' | 'priority' | 'due'>>;
-export type TaskPatch = Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'due' | 'revision'>> & {
+export type TaskInput = Pick<Task, 'title'> & Partial<Pick<Task, 'description' | 'status' | 'priority' | 'group' | 'due'>>;
+export type TaskPatch = Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'group' | 'due' | 'revision'>> & {
   /** Place it before this task, or last when null. */
   beforeId?: string | null;
 };
@@ -198,6 +200,7 @@ export const api = {
     create: (slug: string, body: TaskInput) => request<Task>(tasksPath(slug), json('POST', { ...body, allowDuplicate: true })),
     update: (slug: string, id: string, body: TaskPatch) => request<Task>(tasksPath(slug, id), json('PATCH', body)),
     remove: (slug: string, id: string) => request<{ deleted: string }>(tasksPath(slug, id), { method: 'DELETE' }),
+    renameGroup: (slug: string, group: string, name: string) => request<{ group: string }>(`/projects/${slug}/task-groups`, json('PATCH', { group, name })),
   },
   subtasks: {
     create: (slug: string, taskId: string, title: string) => request<Task>(subtasksPath(slug, taskId), json('POST', { title })),

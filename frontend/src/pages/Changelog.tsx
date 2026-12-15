@@ -26,7 +26,7 @@ const VIEWS: SegmentOption<View>[] = [
 /** Every change in the project with the task it was made for: what a day brought, or what a task took. */
 export function Changelog() {
   const { project, version } = useProject();
-  const { tasks, actions, error, loading } = useTasks(project.slug, version);
+  const { tasks, groups, actions, error, loading } = useTasks(project.slug, version);
   const { openId, openTask, open } = useOpenTask(tasks);
   const [view, setView] = useStoredView('devlog-changelog-view', VIEWS);
   const [search, setSearch] = useState('');
@@ -54,7 +54,7 @@ export function Changelog() {
           {view === 'days' ? <ByDay {...viewProps} /> : <ByTask {...viewProps} />}
         </div>
       </Page>
-      <TaskPanel task={openTask} actions={actions} onClose={() => open(null)} />
+      <TaskPanel task={openTask} groups={groups} actions={actions} onClose={() => open(null)} />
     </>
   );
 }

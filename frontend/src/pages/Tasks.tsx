@@ -27,7 +27,7 @@ const VIEWS: SegmentOption<View>[] = [
 
 export function Tasks() {
   const { project, version } = useProject();
-  const { tasks, actions, error, loading } = useTasks(project.slug, version);
+  const { tasks, groups, actions, error, loading } = useTasks(project.slug, version);
   const { openId, openTask, open } = useOpenTask(tasks);
   const [view, setView] = useStoredView('devlog-task-view', VIEWS);
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
@@ -67,9 +67,9 @@ export function Tasks() {
         )}
       </Page>
 
-      <TaskPanel task={openTask} actions={actions} onClose={() => open(null)} />
+      <TaskPanel task={openTask} groups={groups} actions={actions} onClose={() => open(null)} />
       <Modal open={creating} title="New task" onClose={() => setCreating(false)}>
-        <TaskForm onCancel={() => setCreating(false)} onCreate={async (input) => (await actions.create(input)) && setCreating(false)} />
+        <TaskForm groups={groups} onCancel={() => setCreating(false)} onCreate={async (input) => (await actions.create(input)) && setCreating(false)} />
       </Modal>
     </>
   );
