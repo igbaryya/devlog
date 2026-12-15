@@ -51,7 +51,42 @@ export function tasksIn(tasks: Task[], status: TaskStatus): Task[] {
 /** What needs attention first: moving work, then stuck, then waiting, then finished. */
 const LIST_ORDER: TaskStatus[] = ['in-progress', 'in-review', 'blocked', 'todo', 'backlog', 'done'];
 
-export const inListOrder = (tasks: Task[]): Task[] => LIST_ORDER.flatMap((status) => tasksIn(tasks, status));
+const inListOrder = (tasks: Task[]): Task[] => LIST_ORDER.flatMap((status) => tasksIn(tasks, status));
+
+export type SortColumn = 'id' | 'title' | 'priority' | 'status' | 'due';
+export type TaskSort = { column: SortColumn; descending: boolean };
+
+/** What a column sorts by: low to urgent, and a status as the board has them. Null when the task has nothing there. */
+const SORT_VALUE: Record<SortColumn, (task: Task) => string | null> = {
+  id: (task) => task.id,
+  title: (task) => task.title,
+  priority: (task) => String(PRIORITIES.length - PRIORITIES.findIndex((p) => p.value === task.priority)),
+  status: (task) => String(STATUSES.findIndex((s) => s.value === task.status)),
+  due: (task) => task.due,
+};
+
+/** Numbers inside a text count as numbers, so 9 comes before 10. */
+const { compare } = new Intl.Collator(undefined, { numeric: true });
+
+/** The list sorted by a column, or in its own order without one. That order also decides between equal values, and a task with
+ * nothing in the column is last either way. */
+export function sortTasks(tasks: Task[], sort: TaskSort | null): Task[] {
+  const listed = inListOrder(tasks);
+  if (!sort) return listed;
+  const valueOf = SORT_VALUE[sort.column];
+  const direction = sort.descending ? -1 : 1;
+  return listed.sort((a, b) => {
+    const [first, second] = [valueOf(a), valueOf(b)];
+    if (first === null || second === null) return Number(first === null) - Number(second === null);
+    return direction * compare(first, second);
+  });
+}
+
+/** After a press on a column's header: ascending, then descending, then the list's own order again. */
+export function nextSort(sort: TaskSort | null, column: SortColumn): TaskSort | null {
+  if (sort?.column !== column) return { column, descending: false };
+  return sort.descending ? null : { column, descending: true };
+}
 
 /** The list after a move, as the backend will store it: before `beforeId`, at the end for null, in place for undefined. */
 export function moveTask(tasks: Task[], id: string, status: TaskStatus, beforeId?: string | null): Task[] {

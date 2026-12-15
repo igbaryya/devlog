@@ -16,7 +16,7 @@ import { useProject } from '@/hooks/useProject';
 import { shortcutLabel, useShortcut } from '@/hooks/useShortcut';
 import { useStoredView } from '@/hooks/useStoredView';
 import { useTasks } from '@/hooks/useTasks';
-import { filterTasks, NO_FILTER, PRIORITIES, priorityLabel, STATUSES, statusLabel, type TaskFilter } from '@/lib/tasks';
+import { filterTasks, NO_FILTER, PRIORITIES, priorityLabel, STATUSES, statusLabel, type TaskFilter, type TaskSort } from '@/lib/tasks';
 
 type View = 'board' | 'list';
 
@@ -31,6 +31,7 @@ export function Tasks() {
   const { openId, openTask, open } = useOpenTask(tasks);
   const [view, setView] = useStoredView('devlog-task-view', VIEWS);
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
+  const [sort, setSort] = useState<TaskSort | null>(null);
   const [creating, setCreating] = useState(false);
   const search = useRef<HTMLInputElement>(null);
 
@@ -61,7 +62,7 @@ export function Tasks() {
         {error && <LoadError message={error} />}
         {loading ? <TextSkeleton /> : (
           <div key={view} className="animate-rise">
-            {view === 'board' ? <TaskBoard {...viewProps} /> : <TaskList {...viewProps} />}
+            {view === 'board' ? <TaskBoard {...viewProps} /> : <TaskList {...viewProps} sort={sort} onSort={setSort} />}
           </div>
         )}
       </Page>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
 import { QuickAdd } from '@/components/QuickAdd';
 import { SubtaskList } from '@/components/SubtaskList';
 import { PriorityMenu, StatusMenu } from '@/components/TaskMenus';
@@ -7,28 +7,36 @@ import { DueDate, SubtaskCount } from '@/components/TaskMeta';
 import { useFlip } from '@/hooks/useFlip';
 import type { TaskActions } from '@/hooks/useTasks';
 import type { Task } from '@/lib/api';
-import { inListOrder } from '@/lib/tasks';
+import { nextSort, sortTasks, type SortColumn, type TaskSort } from '@/lib/tasks';
 
 const COLUMNS = 'grid grid-cols-[1.75rem_5.5rem_minmax(0,1fr)_7.5rem_9rem_5.5rem] items-center gap-2 px-3';
 
-type Props = { tasks: Task[]; actions: TaskActions; openId: string | null; onOpen: (id: string) => void };
+type Props = {
+  tasks: Task[];
+  actions: TaskActions;
+  openId: string | null;
+  onOpen: (id: string) => void;
+  sort: TaskSort | null;
+  onSort: (sort: TaskSort | null) => void;
+};
 
-export function TaskList({ tasks, actions, openId, onOpen }: Props) {
+export function TaskList({ tasks, actions, openId, onOpen, sort, onSort }: Props) {
   const list = useRef<HTMLDivElement>(null);
   useFlip(list);
+  const header = (column: SortColumn) => ({ sort: sort?.column === column ? sort : null, onPress: () => onSort(nextSort(sort, column)) });
 
   return (
     <div className="pane overflow-x-auto">
       <div ref={list} className="relative min-w-[46rem]">
-        <div className={`${COLUMNS} border-b border-border py-2.5 text-xs font-medium text-muted-foreground`}>
+        <div className={`${COLUMNS} border-b border-border py-1.5 text-xs font-medium text-muted-foreground`}>
           <span />
-          <span>ID</span>
-          <span>Title</span>
-          <span className="px-2">Priority</span>
-          <span className="px-2">Status</span>
-          <span>Due</span>
+          <ColumnHeader label="ID" className="-ml-2" {...header('id')} />
+          <ColumnHeader label="Title" className="-ml-2" {...header('title')} />
+          <ColumnHeader label="Priority" {...header('priority')} />
+          <ColumnHeader label="Status" {...header('status')} />
+          <ColumnHeader label="Due" className="-ml-2" {...header('due')} />
         </div>
-        {inListOrder(tasks).map((task) => (
+        {sortTasks(tasks, sort).map((task) => (
           <TaskRow key={task.id} task={task} actions={actions} open={openId === task.id} onOpen={() => onOpen(task.id)} />
         ))}
         <div className="px-2 py-1.5">
@@ -36,6 +44,23 @@ export function TaskList({ tasks, actions, openId, onOpen }: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Sorts by its column. The arrow says which way; on a column that isn't sorted it only shows on the way to pressing it. */
+function ColumnHeader({ label, sort, onPress, className = '' }: { label: string; sort: TaskSort | null; onPress: () => void; className?: string }) {
+  const Arrow = sort?.descending ? ArrowDown : ArrowUp;
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      title={`Sort by ${label}`}
+      className={`group inline-flex h-7 items-center gap-1 justify-self-start rounded-lg px-2 transition-colors hover:bg-muted hover:text-foreground ${sort ? 'text-foreground' : ''} ${className}`}
+    >
+      {label}
+      {sort && <span className="sr-only">{sort.descending ? 'descending' : 'ascending'}</span>}
+      <Arrow size={12} aria-hidden className={sort ? '' : 'opacity-0 transition-opacity group-hover:opacity-50 group-focus-visible:opacity-50'} />
+    </button>
   );
 }
 

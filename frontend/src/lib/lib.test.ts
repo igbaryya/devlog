@@ -7,7 +7,7 @@ import { byDay, findChanges } from '@/lib/changelog';
 import { describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
-import { actorLabel, filterTasks, moveTask, NO_FILTER, tasksIn } from '@/lib/tasks';
+import { actorLabel, filterTasks, moveTask, nextSort, NO_FILTER, sortTasks, tasksIn, type SortColumn } from '@/lib/tasks';
 
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
   id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], changelog: [], revision: '', ...fields,
@@ -35,6 +35,40 @@ describe('tasks', () => {
   it('finds a task by the commit in its changelog', () => {
     const logged = task('E', { changelog: [{ id: 'E_c1', date: null, by: 'you', text: 'Cards can be dragged', commits: ['acme/web@a1b2c3d'] }] });
     expect(filterTasks([...tasks, logged], { ...NO_FILTER, search: 'a1b2c3d' })).toEqual([logged]);
+  });
+
+  describe('sorting the list', () => {
+    const listed = [
+      task('T-9', { title: 'beta', priority: 'high', status: 'blocked', due: '2026-12-20' }),
+      task('T-10', { title: 'Alpha', priority: 'low', status: 'in-progress' }),
+      task('T-2', { title: 'Gamma', priority: 'urgent', status: 'backlog', due: '2026-12-16' }),
+      task('T-1', { title: 'Delta', priority: 'high', status: 'in-progress' }),
+    ];
+    const ids = (column: SortColumn, descending: boolean) => sortTasks(listed, { column, descending }).map((t) => t.id);
+
+    it('goes by what a value means, and keeps the list order between equal ones', () => {
+      expect(ids('id', false)).toEqual(['T-1', 'T-2', 'T-9', 'T-10']);
+      expect(ids('title', false)).toEqual(['T-10', 'T-9', 'T-1', 'T-2']);
+      expect(ids('priority', false)).toEqual(['T-10', 'T-1', 'T-9', 'T-2']);
+      expect(ids('priority', true)).toEqual(['T-2', 'T-1', 'T-9', 'T-10']);
+      expect(ids('status', false)).toEqual(['T-2', 'T-10', 'T-1', 'T-9']);
+    });
+
+    it('leaves tasks without a due date last either way', () => {
+      expect(ids('due', false)).toEqual(['T-2', 'T-9', 'T-10', 'T-1']);
+      expect(ids('due', true)).toEqual(['T-9', 'T-2', 'T-10', 'T-1']);
+    });
+
+    it('shows what needs attention first when nothing is sorted', () => {
+      expect(sortTasks(listed, null).map((t) => t.id)).toEqual(['T-10', 'T-1', 'T-9', 'T-2']);
+    });
+
+    it('goes from ascending to descending and back, and starts over on another column', () => {
+      const ascending = nextSort(null, 'due');
+      const descending = nextSort(ascending, 'due');
+      expect([ascending, descending, nextSort(descending, 'due')]).toEqual([{ column: 'due', descending: false }, { column: 'due', descending: true }, null]);
+      expect(nextSort(descending, 'title')).toEqual({ column: 'title', descending: false });
+    });
   });
 
   it('names an agent readably', () => {
