@@ -182,3 +182,7 @@ trash/                      deleted projects; move a folder back to restore it
 Anything on this machine can use the API. Other websites open in your browser can't: requests must go to a loopback host,
 a browser request must come from a localhost page, and every write needs the `x-devlog: 1` header (MCP requests need a
 JSON body instead), which a cross-site page can't send.
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
