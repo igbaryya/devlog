@@ -106,9 +106,9 @@ Both are above the open day in the **Journal**.
 
 - **Print** lays the day out for paper, in light whatever the theme: the project and the date, the quote of the day, and each
   section with its heading beside it. Saved as a PDF, it is named after the project and the day.
-- **Email** shows the message as it will look. **Copy and open a draft** copies it and opens a draft in your own mail app with
+- **Email** shows the message as it will look: the entry in the journal's type, with nothing around it. **Copy and open a draft** copies it and opens a draft in your own mail app with
   the subject filled in, such as `Shop | Daily status - Thursday, January 15, 2026`. Paste the message there with ⌘V: a link
-  that opens a draft can't carry a design. A mail app without formatting gets plain text. DevLog sends nothing itself.
+  that opens a draft can't carry formatting. A mail app without formatting gets plain text. DevLog sends nothing itself.
 
 ## Groups
 

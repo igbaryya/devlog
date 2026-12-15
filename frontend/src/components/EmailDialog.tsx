@@ -9,9 +9,9 @@ import { emailDraftUrl, statusSections, statusTitle, toEmailText } from '@/lib/j
 
 type Props = { projectName: string; entry: JournalEntry; open: boolean; onClose: () => void };
 
-/** The email as it will look. A mail link can't carry a design, so the message goes through the clipboard and is pasted into the draft. */
+/** The email as it will look. A mail link can't carry formatting, so the message goes through the clipboard and is pasted into the draft. */
 export function EmailDialog({ projectName, entry, open, onClose }: Props) {
-  const message = useRef<HTMLTableElement>(null);
+  const message = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<'copied' | 'failed' | null>(null);
   const sections = statusSections(entry, true);
   const subject = `${projectName} | ${statusTitle(entry.date)}`;
@@ -43,13 +43,13 @@ export function EmailDialog({ projectName, entry, open, onClose }: Props) {
         </div>
       }
     >
-      <p className="mb-4 text-sm"><span className="text-muted-foreground">Subject:</span> {subject}</p>
-      <EntryEmail ref={message} projectName={projectName} entry={entry} sections={sections} />
+      <p className="mb-5 border-b border-border pb-4 text-sm"><span className="text-muted-foreground">Subject:</span> {subject}</p>
+      <EntryEmail ref={message} quote={entry.quote} sections={sections} />
     </Modal>
   );
 }
 
-/** With its design for mail apps that show one, and as plain text for the others. */
+/** Formatted for mail apps that show it, and as plain text for the others. */
 const copyMessage = (html: string, text: string) =>
   navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
 
