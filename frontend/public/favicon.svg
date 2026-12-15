@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- logo.svg on the pixel grid of a 16 pixel icon: every line is two pixels, every gap one. -->
-  <defs><linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffa14a"/><stop offset="1" stop-color="#ff5a5f"/></linearGradient></defs>
-  <path d="M2 14a14 14 0 0 1 28 0z" fill="url(#sun)"/>
-  <g stroke-width="4" stroke-linecap="round">
-    <path d="M4 18H28" stroke="#e0529c"/>
-    <path d="M4 24H20" stroke="#a85be0"/>
-    <path d="M4 30H10" stroke="#6d5cf0"/>
-  </g>
+  <!-- logo.svg on the pixel grid of a 16 pixel icon, with the prompt alone. -->
+  <mask id="cover" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <path d="M0 0h32v32H0z" fill="#fff"/>
+    <path d="M9-1v28" fill="none" stroke="#000" stroke-width="2"/>
+    <path d="M16.5 8l5 5-5 5" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </mask>
+  <path d="M6 0H25a3 3 0 0 1 3 3V23a3 3 0 0 1-3 3H24V32L21 29 18 32V26H6A2 2 0 0 1 4 24V2A2 2 0 0 1 6 0z" fill="#4a78e0" mask="url(#cover)"/>
 </svg>
