@@ -115,8 +115,9 @@ Both are above the open day in the **Journal**.
 A task is in one group, such as a feature or a release, and in **Untitled** until it gets one. You or an agent can put it in
 another; a name that isn't there yet makes a new group.
 
-- **List** shows the tasks under their groups. Click a group's name to change it for all its tasks. Naming **Untitled** does
-  the same, and the name of another group joins the two.
+- **List** shows the tasks as a tree under their groups. Click a group's name to change it for all its tasks. Naming **Untitled**
+  does the same, and the name of another group joins the two. A group's header fills up as its tasks get done and says how
+  much is left, counting the tasks a search or filter hides too.
 - **Board** shows the group on each card, except for Untitled.
 - A group exists as long as a task is in it. `Search` and `search` are the same group.
 

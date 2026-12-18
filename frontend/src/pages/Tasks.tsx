@@ -62,7 +62,7 @@ export function Tasks() {
         {error && <LoadError message={error} />}
         {loading ? <TextSkeleton /> : (
           <div key={view} className="animate-rise">
-            {view === 'board' ? <TaskBoard {...viewProps} /> : <TaskList {...viewProps} sort={sort} onSort={setSort} />}
+            {view === 'board' ? <TaskBoard {...viewProps} /> : <TaskList {...viewProps} allTasks={tasks} sort={sort} onSort={setSort} />}
           </div>
         )}
       </Page>

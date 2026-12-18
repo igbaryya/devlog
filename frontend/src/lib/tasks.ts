@@ -100,6 +100,23 @@ export function groupTasks(tasks: Task[]): TaskGroup[] {
   return tasks.length ? groups.filter((group) => group.tasks.length) : groups;
 }
 
+/** How many of the tasks have each status. */
+export const statusCounts = (tasks: Task[]) =>
+  Object.fromEntries(STATUSES.map(({ value }) => [value, tasks.filter((task) => task.status === value).length])) as Record<TaskStatus, number>;
+
+export type Progress = { total: number; done: number; moving: number; left: number; summary: string };
+
+/** How far the work is: done, under way (in progress or in review), what is left, and that in words. */
+export function progressOf(counts: Record<TaskStatus, number>): Progress {
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  const moving = counts['in-progress'] + counts['in-review'];
+  const summary = [`${counts.done} of ${total} done`, moving && `${moving} under way`, counts.blocked && `${counts.blocked} blocked`].filter(Boolean).join(', ');
+  return { total, done: counts.done, moving, left: total - counts.done, summary };
+}
+
+/** A part of the whole in percent, 0 when there is no whole. */
+export const percent = (part: number, total: number) => (total ? (part / total) * 100 : 0);
+
 /** After a press on a column's header: ascending, then descending, then the list's own order again. */
 export function nextSort(sort: TaskSort | null, column: SortColumn): TaskSort | null {
   if (sort?.column !== column) return { column, descending: false };

@@ -7,7 +7,9 @@ import { byDay, countChanges, findChanges } from '@/lib/changelog';
 import { byRepo, describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
-import { actorLabel, filterTasks, groupNames, groupTasks, moveTask, nextSort, NO_FILTER, sortTasks, tasksIn, type SortColumn } from '@/lib/tasks';
+import {
+  actorLabel, filterTasks, groupNames, groupTasks, moveTask, nextSort, NO_FILTER, percent, progressOf, sortTasks, statusCounts, tasksIn, type SortColumn,
+} from '@/lib/tasks';
 
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
   id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', group: 'Untitled', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], changelog: [], revision: '', ...fields,
@@ -53,6 +55,13 @@ describe('tasks', () => {
     it('finds tasks by their group', () => {
       expect(filterTasks(grouped, { ...NO_FILTER, search: 'release 9' }).map((t) => t.id)).toEqual(['C']);
     });
+  });
+
+  it('tells how far the work is, and what is left', () => {
+    const work = [task('A', { status: 'done' }), task('B', { status: 'in-progress' }), task('C', { status: 'in-review' }), task('D', { status: 'blocked' })];
+    expect(progressOf(statusCounts(work))).toEqual({ total: 4, done: 1, moving: 2, left: 3, summary: '1 of 4 done, 2 under way, 1 blocked' });
+    expect(progressOf(statusCounts([]))).toEqual({ total: 0, done: 0, moving: 0, left: 0, summary: '0 of 0 done' });
+    expect([percent(1, 4), percent(3, 0)]).toEqual([25, 0]);
   });
 
   describe('sorting the list', () => {
