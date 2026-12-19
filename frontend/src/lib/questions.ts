@@ -15,8 +15,14 @@ export const withAnswer = (questions: Question[], id: string, answer: AnswerInpu
 /** Asked, and not answered yet. */
 export const waitingQuestions = (questions: Question[]) => questions.filter((question) => !question.answer);
 
-/** Those waiting for an answer first, then the answered ones, each in the order they were asked. */
-export const waitingFirst = (questions: Question[]) => [...waitingQuestions(questions), ...questions.filter((question) => question.answer)];
+/** Where to start: at the first question that waits, or at the first one when all are answered. */
+export const firstWaiting = (questions: Question[]) => Math.max(0, questions.findIndex((question) => !question.answer));
+
+/** The question that waits after the one at `from`, coming round to the start for one skipped; `from` itself when none waits. */
+export const nextWaiting = (questions: Question[], from: number) => {
+  const next = [...questions.slice(from + 1), ...questions.slice(0, from)].find((question) => !question.answer);
+  return next ? questions.indexOf(next) : from;
+};
 
 /** "1 question waits for you", "2 questions wait for you" */
 export const waitingLabel = (count: number) => `${count} ${count === 1 ? 'question waits' : 'questions wait'} for you`;

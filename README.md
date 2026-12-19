@@ -166,8 +166,9 @@ a bug and ⌘F goes to the search.
 An agent that needs you to decide something asks it on the task or bug, not in the description, with the options it weighed
 and the one it would pick. An open question has no options.
 
-- **The task or bug panel** has the questions at the top. Choose an option, add a line if you like, or write your own answer,
-  and ⌘Enter sends it. The pen changes an answer, **×** deletes a question.
+- **The task or bug panel** has the questions at the top, one at a time with **Back** and **Next**, from the first that waits.
+  Choose an option, add a line if you like, or write your own answer. ⌘Enter sends it and goes on to the next question that
+  waits. The pen changes an answer, **×** deletes a question.
 - **Rows, cards and the sidebar** count the questions that wait for you.
 - **An answer you gave in the session** is passed on by the agent. It is yours, marked "via Claude Code", and you can change it.
 - The next agent reads the answers in `get_context`, and the history keeps who asked, who answered, and what.

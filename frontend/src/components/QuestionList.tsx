@@ -1,43 +1,79 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { Check, MessageCircleQuestionMark, PenLine, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, MessageCircleQuestionMark, PenLine, X } from 'lucide-react';
 import { FormActions } from '@/components/FormField';
 import type { AnswerInput, Question } from '@/lib/api';
 import { inputClass } from '@/lib/formClasses';
-import { answeredBy, askedBy, chosenOption, waitingFirst, waitingLabel, waitingQuestions, type QuestionActions } from '@/lib/questions';
+import { answeredBy, askedBy, chosenOption, firstWaiting, nextWaiting, waitingLabel, waitingQuestions, type QuestionActions } from '@/lib/questions';
 
 type Props = { owner: { id: string; questions: Question[] }; actions: QuestionActions };
 
-/** What agents asked the developer about a task or a bug: the open ones to answer first, then the answers. */
+/**
+ * What agents asked the developer about a task or a bug, one question at a time in the order asked, from the first that
+ * waits. A first answer goes on to the next question that waits, and puts the cursor in it.
+ */
 export function QuestionList({ owner, actions }: Props) {
+  const { questions } = owner;
+  const [step, setStep] = useState(() => firstWaiting(questions));
+  const [answered, setAnswered] = useState(false);
+  const shown = Math.min(step, questions.length - 1);
+  const question = questions[shown];
+  if (!question) return null;
+
+  const answer = async (input: AnswerInput) => {
+    const saved = await actions.answerQuestion(owner.id, question.id, input);
+    if (saved && !question.answer) {
+      setStep(nextWaiting(questions, shown));
+      setAnswered(true);
+    }
+    return saved;
+  };
+  const go = (to: number) => {
+    setStep(to);
+    setAnswered(false);
+  };
+
   return (
-    <ul className="space-y-2">
-      {waitingFirst(owner.questions).map((question) => (
-        <QuestionItem
-          key={question.id}
-          question={question}
-          onAnswer={(answer) => actions.answerQuestion(owner.id, question.id, answer)}
-          onRemove={() => actions.removeQuestion(owner.id, question.id)}
-        />
-      ))}
-    </ul>
+    <div className="space-y-2">
+      <QuestionItem key={question.id} question={question} focus={answered} onAnswer={answer} onRemove={() => actions.removeQuestion(owner.id, question.id)} />
+      {questions.length > 1 && <Steps step={shown} count={questions.length} onStep={go} />}
+    </div>
+  );
+}
+
+const stepClass = 'flex items-center gap-1 rounded-lg px-2 py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40';
+
+/** Back and Next between the questions, and which one is shown. */
+function Steps({ step, count, onStep }: { step: number; count: number; onStep: (step: number) => void }) {
+  return (
+    <div className="flex items-center justify-between text-sm">
+      <button type="button" onClick={() => onStep(step - 1)} disabled={step === 0} className={stepClass}>
+        <ChevronLeft size={14} /> Back
+      </button>
+      <span className="text-xs text-muted-foreground tabular-nums">{step + 1} of {count}</span>
+      <button type="button" onClick={() => onStep(step + 1)} disabled={step === count - 1} className={stepClass}>
+        Next <ChevronRight size={14} />
+      </button>
+    </div>
   );
 }
 
 type ItemProps = { question: Question; onAnswer: (answer: AnswerInput) => Promise<boolean>; onRemove: () => void };
 
-function QuestionItem({ question, onAnswer, onRemove }: ItemProps) {
+function QuestionItem({ question, focus, onAnswer, onRemove }: ItemProps & { focus: boolean }) {
   const [editing, setEditing] = useState(false);
-  if (question.answer && !editing) return <li><AnsweredQuestion question={question} onEdit={() => setEditing(true)} onRemove={onRemove} /></li>;
-  return <li><AnswerForm question={question} onAnswer={onAnswer} onRemove={onRemove} onClose={editing ? () => setEditing(false) : undefined} /></li>;
+  if (question.answer && !editing) return <AnsweredQuestion question={question} onEdit={() => setEditing(true)} onRemove={onRemove} />;
+  return <AnswerForm question={question} focus={focus || editing} onAnswer={onAnswer} onRemove={onRemove} onClose={editing ? () => setEditing(false) : undefined} />;
 }
 
 type FormProps = ItemProps & {
+  /** Puts the cursor in the words at once: for an answer being changed, or a question the last answer moved on to. */
+  focus: boolean;
   /** Given when it changes an answer there is already: it then has a way back. */
   onClose?: () => void;
 };
 
 /** The options to choose from, and the developer's own words beside the choice or instead of it. ⌘Enter answers. */
-function AnswerForm({ question, onAnswer, onRemove, onClose }: FormProps) {
+function AnswerForm({ question, focus, onAnswer, onRemove, onClose }: FormProps) {
   const [choice, setChoice] = useState(question.answer?.choice ?? null);
   const [text, setText] = useState(question.answer?.text ?? '');
   const [saving, setSaving] = useState(false);
@@ -61,7 +97,7 @@ function AnswerForm({ question, onAnswer, onRemove, onClose }: FormProps) {
       <QuestionHeading question={question} tools={!onClose && <DeleteButton id={question.id} onClick={onRemove} />} />
       {question.options.length > 0 && <Options question={question} choice={choice} onChange={setChoice} />}
       <textarea
-        autoFocus={Boolean(onClose)}
+        autoFocus={focus}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
