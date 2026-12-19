@@ -14,7 +14,7 @@ type Scope = 'all' | SearchKind;
 
 type Props = { slug: string; version: number; open: boolean; onClose: () => void };
 
-/** Search over the project's journal and tasks, on top of any page. What was searched last is still there the next time it opens. */
+/** Search over the project's journal, tasks and bugs, on top of any page. What was searched last is still there the next time it opens. */
 export function SearchPalette({ slug, version, open, onClose }: Props) {
   const [query, setQuery] = useState('');
   return (
@@ -53,6 +53,7 @@ function Search({ slug, version, query, onQuery, onClose }: Omit<Props, 'open'> 
   const openResult = (result: Result, passage = result.passages[0]?.pieces) => {
     onClose();
     if (result.task) navigate(`/${slug}/tasks?task=${result.id}`);
+    else if (result.bug) navigate(`/${slug}/bugs?bug=${result.id}`);
     else navigate(`/${slug}/journal/${result.id}`, { state: { passage: passage ? passageText(passage) : '' } satisfies FoundState });
   };
   const openSelected = () => {
@@ -89,7 +90,7 @@ function Search({ slug, version, query, onQuery, onClose }: Omit<Props, 'open'> 
           autoFocus
           size="lg"
           className="min-w-56 flex-1"
-          placeholder="Search the journal and tasks"
+          placeholder="Search the journal, tasks and bugs"
           value={query}
           onValueChange={search}
           onKeyDown={onKeyDown}
@@ -119,6 +120,7 @@ const scopes = (found: SearchResults | null) => [
   { value: 'all' as const, label: 'All' },
   { value: 'journal' as const, label: found?.counts.journal ? `Journal ${found.counts.journal}` : 'Journal' },
   { value: 'task' as const, label: found?.counts.task ? `Tasks ${found.counts.task}` : 'Tasks' },
+  { value: 'bug' as const, label: found?.counts.bug ? `Bugs ${found.counts.bug}` : 'Bugs' },
 ];
 
 /** How the search was read, when that isn't simply the words as typed. */
@@ -140,7 +142,7 @@ function Notes({ query, found, onSearch }: { query: string; found: SearchResults
       {related.map(({ typed, found: wordings }) => (
         <p key={typed}><Word>{typed}</Word> also finds {wordings.join(', ')}.</p>
       ))}
-      {incomplete && <p>No day or task has all of these words. These come closest.</p>}
+      {incomplete && <p>No day, task or bug has all of these words. These come closest.</p>}
     </div>
   );
 }
@@ -148,8 +150,8 @@ function Notes({ query, found, onSearch }: { query: string; found: SearchResults
 const Word = ({ children }: { children: ReactNode }) => <span className="font-medium text-foreground">{children}</span>;
 
 function NothingFound({ found, scope, onShowAll }: { found: SearchResults; scope: Scope; onShowAll: () => void }) {
-  const elsewhere = scope !== 'all' && found.counts.journal + found.counts.task > 0;
-  const where = scope === 'task' ? 'in the tasks' : scope === 'journal' ? 'in the journal' : 'in the journal or the tasks';
+  const elsewhere = scope !== 'all' && Object.values(found.counts).some(Boolean);
+  const where = { all: 'in the journal, tasks or bugs', journal: 'in the journal', task: 'in the tasks', bug: 'in the bugs' }[scope];
   return (
     <div className="px-3 py-8 text-center text-sm text-muted-foreground">
       <p>Nothing found {where}{found.period && ` for ${periodLabel(found.period)}`}.</p>

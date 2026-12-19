@@ -1,20 +1,32 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z, ZodError } from 'zod';
+import { bugChangelogEntryIdSchema, bugIdSchema, createBugSchema, listBugsSchema, updateBugSchema } from '../schemas/bugs';
 import { agentJournalSchema, dateSchema } from '../schemas/journal';
 import { agentNamesSchema, slugSchema } from '../schemas/projects';
+import { createChangelogEntrySchema, updateChangelogEntrySchema } from '../schemas/records';
 import { searchSchema } from '../schemas/search';
 import {
   changelogEntryIdSchema,
-  createChangelogEntrySchema,
   createSubtaskSchema,
   createTaskSchema,
   listTasksSchema,
   subtaskIdSchema,
   taskIdSchema,
-  updateChangelogEntrySchema,
   updateSubtaskSchema,
   updateTaskSchema,
 } from '../schemas/tasks';
+import {
+  createBug,
+  createBugChangelogEntry,
+  deleteBug,
+  deleteBugChangelogEntry,
+  getBug,
+  listBugs,
+  toBugSummary,
+  updateBug,
+  updateBugChangelogEntry,
+  type BugView,
+} from '../services/bugs';
 import { getContext } from '../services/context';
 import { getEntryForAgent, writeEntryAsAgent } from '../services/journal';
 import { listProjects, matchProject } from '../services/projects';
@@ -32,12 +44,13 @@ import {
   updateChangelogEntry,
   updateSubtask,
   updateTask,
+  type TaskView,
 } from '../services/tasks';
 import { learnWords } from '../services/words';
 import type { Store } from '../storage/store';
 import { agentActor } from '../utils/actor';
 import { localDate } from '../utils/dates';
-import { AppError, describeIssues } from '../utils/errors';
+import { AppError, badRequest, describeIssues } from '../utils/errors';
 import { INSTRUCTIONS } from './instructions';
 
 /**
@@ -53,7 +66,10 @@ type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent
 const project = slugSchema.describe('Project slug, from list_projects');
 const taskShape = { project, id: taskIdSchema };
 const subtaskShape = { project, taskId: taskIdSchema, id: subtaskIdSchema };
-const changelogShape = { project, taskId: taskIdSchema, id: changelogEntryIdSchema };
+const bugShape = { project, id: bugIdSchema };
+/** A changelog belongs to a task, or to a bug: one of the two IDs. */
+const changelogOwner = { taskId: taskIdSchema.optional().describe('The task it was changed for'), bugId: bugIdSchema.optional().describe('Or the bug it fixed') };
+const changelogShape = { project, ...changelogOwner, id: z.string().describe('Changelog entry ID, e.g. DEV-001_c1 or bug_devlog-1_c1') };
 
 function ok(data: Record<string, unknown>): ToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data };
@@ -83,6 +99,7 @@ export function buildMcpServer(store: Store, agent: string | null): McpServer {
   registerJournalTools(server, store, agent);
   registerTaskTools(server, store, agent);
   registerSubtaskTools(server, store, agent);
+  registerBugTools(server, store, agent);
   registerChangelogTools(server, store, agent);
   return server;
 }
@@ -104,7 +121,7 @@ function registerReadTools(server: McpServer, store: Store) {
     'get_context',
     {
       description:
-        "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, and tasks finished in the last week. `summariesWanted` lists the days the developer flagged as too long: read each with get_journal and send its summary with write_journal. `checkIn` is the developer's own plan for today and, by the evening, how they felt it went (satisfaction 1 to 5): let it tell you what the day was for, but it is theirs, so don't copy it into the journal or count a plan as done.",
+        "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, tasks finished in the last week, and open bugs (fixed ones wait for the developer's check). `summariesWanted` lists the days the developer flagged as too long: read each with get_journal and send its summary with write_journal. `checkIn` is the developer's own plan for today and, by the evening, how they felt it went (satisfaction 1 to 5): let it tell you what the day was for, but it is theirs, so don't copy it into the journal or count a plan as done.",
       inputSchema: { project },
     },
     tool(async ({ project: slug }: InProject) => ({ ...(await getContext(store, slug)) }))
@@ -114,7 +131,7 @@ function registerReadTools(server: McpServer, store: Store) {
     'search',
     {
       description:
-        "Search the project's journal and tasks: when something was done, decided or went wrong, and whether a task already covers it. Finds other word forms, typos and other names for the same thing. Best matches first, with the passages that matched; read the whole day with get_journal or the task with get_task. `missing` lists the words a result doesn't have.",
+        "Search the project's journal, tasks and bugs: when something was done, decided or went wrong, and whether a task or bug already covers it. Finds other word forms, typos and other names for the same thing. Best matches first, with the passages that matched; read the whole day with get_journal, the task with get_task or the bug with get_bug. `missing` lists the words a result doesn't have.",
       inputSchema: { project, ...searchSchema.shape },
     },
     tool(async ({ project: slug, ...input }: InProject & Record<string, unknown>) => toReadable(await search(store, slug, searchSchema.parse(input))))
@@ -223,17 +240,74 @@ function registerSubtaskTools(server: McpServer, store: Store, agent: string | n
   );
 }
 
+function registerBugTools(server: McpServer, store: Store, agent: string | null) {
+  server.registerTool(
+    'list_bugs',
+    { description: 'List bugs, the oldest first, optionally by status, severity or exact words. get_context has the open ones; to find one by what it is about, use search.', inputSchema: { project, ...listBugsSchema.shape } },
+    tool(async ({ project: slug, ...filter }: InProject & Record<string, unknown>) => ({ bugs: (await listBugs(store, slug, listBugsSchema.parse(filter))).map(toBugSummary) }))
+  );
+
+  server.registerTool(
+    'get_bug',
+    { description: 'One bug with its description, changelog, revision and history.', inputSchema: bugShape },
+    tool(async ({ project: slug, id }: InProject & { id: string }) => ({ bug: await getBug(store, slug, id) }))
+  );
+
+  server.registerTool(
+    'report_bug',
+    {
+      description:
+        "Report a bug: something that doesn't work as it should, which you found and didn't fix. DevLog assigns the ID (bug_<project>-<number>). Check openBugs in get_context, or search, in case it is reported already. Write it so someone else can make it happen. Refused when a bug with the same title exists, unless allowDuplicate is set.",
+      inputSchema: { project, ...createBugSchema.shape },
+    },
+    tool(async ({ project: slug, ...input }: InProject & Record<string, unknown>) => ({
+      bug: await createBug(store, slug, createBugSchema.parse(input), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'update_bug',
+    {
+      description:
+        "Change fields of a bug. Status follows what happened: in-progress when the fix started, fixed when it is committed (log it with create_changelog_entry and the bugId), verified only when the fix is confirmed to work, wont-fix when the developer decided it stays; note says why for those two. Changing the title or description needs the revision you read; keep what the developer wrote there.",
+      inputSchema: { ...bugShape, ...updateBugSchema.shape },
+    },
+    tool(async ({ project: slug, id, ...patch }: InProject & { id: string } & Record<string, unknown>) => ({
+      bug: await updateBug(store, slug, id, updateBugSchema.parse(patch), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'delete_bug',
+    { description: 'Delete a bug reported by mistake or twice. A bug that was dealt with gets a status instead. The ID is never used again.', inputSchema: bugShape },
+    tool(async ({ project: slug, id }: InProject & { id: string }) => deleteBug(store, slug, id, agentActor(agent)))
+  );
+}
+
+type Owner = { taskId?: string; bugId?: string };
+
+/** Makes a change to the changelog of the task or of the bug, and answers with the one that changed. */
+async function onOwner({ taskId, bugId }: Owner, ofTask: (taskId: string) => Promise<TaskView>, ofBug: (bugId: string) => Promise<BugView>) {
+  if (!taskId === !bugId) throw badRequest('Send taskId or bugId: the task the change was for, or the bug it fixed');
+  return taskId ? { task: await ofTask(taskId) } : { bug: await ofBug(bugId!) };
+}
+
 function registerChangelogTools(server: McpServer, store: Store, agent: string | null) {
   server.registerTool(
     'create_changelog_entry',
     {
       description:
-        "Add a line to a task's changelog: what is different now, with the commits it is in. One entry per change, not per commit: a change that took several commits, or several repositories, lists them all. Read the task first if you may have logged it already. Answers with the whole task.",
-      inputSchema: { project, taskId: taskIdSchema, ...createChangelogEntrySchema.shape },
+        "Add a line to the changelog of a task, or of a bug it fixed: what is different now, with the commits it is in. One entry per change, not per commit: a change that took several commits, or several repositories, lists them all. Read the task or bug first if you may have logged it already. Answers with the whole task or bug.",
+      inputSchema: { project, ...changelogOwner, ...createChangelogEntrySchema.shape },
     },
-    tool(async ({ project: slug, taskId, ...input }: InProject & { taskId: string } & Record<string, unknown>) => ({
-      task: await createChangelogEntry(store, slug, taskId, createChangelogEntrySchema.parse(input), agentActor(agent)),
-    }))
+    tool(async ({ project: slug, taskId, bugId, ...input }: InProject & Owner & Record<string, unknown>) => {
+      const entry = createChangelogEntrySchema.parse(input);
+      return onOwner(
+        { taskId, bugId },
+        (id) => createChangelogEntry(store, slug, id, entry, agentActor(agent)),
+        (id) => createBugChangelogEntry(store, slug, id, entry, agentActor(agent))
+      );
+    })
   );
 
   server.registerTool(
@@ -242,16 +316,25 @@ function registerChangelogTools(server: McpServer, store: Store, agent: string |
       description: 'Correct a changelog entry, or add the commits that came after it: commits is the complete new list. An entry the developer wrote stays as it is.',
       inputSchema: { ...changelogShape, ...updateChangelogEntrySchema.shape },
     },
-    tool(async ({ project: slug, taskId, id, ...patch }: InProject & { taskId: string; id: string } & Record<string, unknown>) => ({
-      task: await updateChangelogEntry(store, slug, taskId, id, updateChangelogEntrySchema.parse(patch), agentActor(agent)),
-    }))
+    tool(async ({ project: slug, taskId, bugId, id, ...input }: InProject & Owner & { id: string } & Record<string, unknown>) => {
+      const patch = updateChangelogEntrySchema.parse(input);
+      return onOwner(
+        { taskId, bugId },
+        (owner) => updateChangelogEntry(store, slug, owner, changelogEntryIdSchema.parse(id), patch, agentActor(agent)),
+        (owner) => updateBugChangelogEntry(store, slug, owner, bugChangelogEntryIdSchema.parse(id), patch, agentActor(agent))
+      );
+    })
   );
 
   server.registerTool(
     'delete_changelog_entry',
     { description: 'Delete a changelog entry made by mistake. Its ID is never used again.', inputSchema: changelogShape },
-    tool(async ({ project: slug, taskId, id }: InProject & { taskId: string; id: string }) => ({
-      task: await deleteChangelogEntry(store, slug, taskId, id, agentActor(agent)),
-    }))
+    tool(async ({ project: slug, taskId, bugId, id }: InProject & Owner & { id: string }) =>
+      onOwner(
+        { taskId, bugId },
+        (owner) => deleteChangelogEntry(store, slug, owner, changelogEntryIdSchema.parse(id), agentActor(agent)),
+        (owner) => deleteBugChangelogEntry(store, slug, owner, bugChangelogEntryIdSchema.parse(id), agentActor(agent))
+      )
+    )
   );
 }

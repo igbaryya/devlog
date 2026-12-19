@@ -34,10 +34,15 @@ export function StatusIcon({ status, size = 15 }: { status: TaskStatus; size?: n
 const BARS: Record<TaskPriority, number> = { low: 1, medium: 2, high: 3, urgent: 3 };
 
 export function PriorityIcon({ priority }: { priority: TaskPriority }) {
+  return <LevelBars level={BARS[priority]} alarming={priority === 'urgent'} label={`${priorityLabel(priority)} priority`} />;
+}
+
+/** How much something matters, in one to three bars; in the colour of trouble when it is `alarming`. */
+export function LevelBars({ level, alarming, label }: { level: number; alarming: boolean; label: string }) {
   return (
-    <svg role="img" aria-label={`${priorityLabel(priority)} priority`} width="14" height="14" viewBox="0 0 14 14" className={`shrink-0 ${priority === 'urgent' ? 'text-status-blocked' : 'text-muted-foreground'}`}>
+    <svg role="img" aria-label={label} width="14" height="14" viewBox="0 0 14 14" className={`shrink-0 ${alarming ? 'text-status-blocked' : 'text-muted-foreground'}`}>
       {[0, 1, 2].map((i) => (
-        <rect key={i} x={1 + i * 4.5} y={9 - i * 3.5} width="3" height={4 + i * 3.5} rx="1" fill="currentColor" opacity={i < BARS[priority] ? 1 : 0.25} />
+        <rect key={i} x={1 + i * 4.5} y={9 - i * 3.5} width="3" height={4 + i * 3.5} rx="1" fill="currentColor" opacity={i < level ? 1 : 0.25} />
       ))}
     </svg>
   );

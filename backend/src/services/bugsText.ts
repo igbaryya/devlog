@@ -1,0 +1,70 @@
+import { BUG_SEVERITIES, BUG_STATUSES, type BugSeverity, type BugStatus } from '../schemas/bugs';
+import type { Metadata } from '../storage/frontmatter';
+import { countOf, descriptionOf, nextAfter, oneOf, parseBlocks, renderChangelog, renderFile, renderRecord, takeChangelog, type ChangelogEntry } from './recordsText';
+
+/** bugs.md as text, in the format recordsText describes: the oldest bug first, each with its description and changelog. Pure functions only. */
+
+export interface Bug {
+  id: string;
+  title: string;
+  description: string;
+  status: BugStatus;
+  severity: BugSeverity;
+  /** The task it belongs to, when there is one. */
+  task: string | null;
+  created: string;
+  updated: string | null;
+  /** When it was fixed or set to stay as it is. Null while that still has to happen. */
+  resolved: string | null;
+  /** Oldest first: the fix, with the commits it is in. */
+  changelog: ChangelogEntry[];
+  /** The number the next changelog entry gets; it only grows, so a deleted entry's ID is never handed out again. */
+  nextChange: number;
+  /** Frontmatter fields DevLog doesn't know, kept as they are. */
+  extra: Metadata;
+}
+
+export interface BugFile {
+  /** The number the next bug gets; it only grows as well. */
+  next: number;
+  bugs: Bug[];
+}
+
+export const bugId = (slug: string, number: number) => `bug_${slug}-${number}`;
+
+export function parseBugs(text: string, file: string): BugFile {
+  const { header, blocks } = parseBlocks(text, file);
+  const bugs = blocks.map(({ data, body }) => toBug(data, body, file));
+  return { next: nextAfter(header.next, bugs.map((bug) => bug.id)), bugs };
+}
+
+function toBug(data: Metadata, body: string, file: string): Bug {
+  const { id, title, status, severity, task, created, updated, resolved, next_change, ...extra } = data;
+  const bugId = String(id);
+  const log = takeChangelog(body.split('\n'), bugId, next_change);
+
+  return {
+    id: bugId,
+    title: String(title ?? bugId),
+    description: descriptionOf(log.before),
+    status: oneOf(BUG_STATUSES, status ?? 'open', `${bugId} has the status`, file),
+    severity: oneOf(BUG_SEVERITIES, severity ?? 'medium', `${bugId} has the severity`, file),
+    task: task ? String(task) : null,
+    created: String(created ?? ''),
+    updated: updated ? String(updated) : null,
+    resolved: resolved ? String(resolved) : null,
+    changelog: log.changelog,
+    nextChange: log.nextChange,
+    extra,
+  };
+}
+
+export function renderBugs(project: string, { next, bugs }: BugFile): string {
+  return renderFile({ project, next }, '# Bugs', bugs.map(renderBug));
+}
+
+function renderBug(bug: Bug): string {
+  const { id, title, status, severity, task, created, updated, resolved, nextChange, extra } = bug;
+  const metadata = { id, title, status, severity, task, created, updated, resolved, next_change: countOf(nextChange), ...extra };
+  return renderRecord(metadata, bug, [renderChangelog(bug)]);
+}

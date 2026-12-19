@@ -7,7 +7,7 @@ import { Segmented, type SegmentOption } from '@/components/Segmented';
 import { LoadError, TextSkeleton } from '@/components/Skeleton';
 import { StatusIcon } from '@/components/TaskIcons';
 import { TaskPanel } from '@/components/TaskPanel';
-import { useOpenTask } from '@/hooks/useOpenTask';
+import { useOpenRecord } from '@/hooks/useOpenRecord';
 import { useProject } from '@/hooks/useProject';
 import { useStoredView } from '@/hooks/useStoredView';
 import { useTasks, type TaskActions } from '@/hooks/useTasks';
@@ -27,7 +27,7 @@ const VIEWS: SegmentOption<View>[] = [
 export function Changelog() {
   const { project, version } = useProject();
   const { tasks, groups, actions, error, loading } = useTasks(project.slug, version);
-  const { openId, openTask, open } = useOpenTask(tasks);
+  const { openId, openRecord: openTask, open } = useOpenRecord(tasks, 'task');
   const [view, setView] = useStoredView('devlog-changelog-view', VIEWS);
   const [search, setSearch] = useState('');
 
@@ -109,7 +109,7 @@ function TaskWithChanges({ task, entries, byline, actions, openId, onOpen }: Tas
     <section>
       <TaskButton task={task} open={task.id === openId} onOpen={() => onOpen(task.id)} />
       <div className="mt-1 ml-[0.9375rem] border-l border-border pl-2">
-        <ChangeList taskId={task.id} entries={entries} byline={byline} actions={actions} />
+        <ChangeList ownerId={task.id} entries={entries} byline={byline} actions={actions} />
       </div>
     </section>
   );

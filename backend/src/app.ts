@@ -1,5 +1,6 @@
 import Fastify, { FastifyServerOptions } from 'fastify';
 import { localGuard } from './plugins/localGuard';
+import { bugsRoutes } from './routes/bugs';
 import { checkInsRoutes } from './routes/checkIns';
 import { eventsRoutes } from './routes/events';
 import { hooksRoutes } from './routes/hooks';
@@ -25,6 +26,7 @@ export async function buildApp({ dataDir, ...opts }: FastifyServerOptions & { da
   await app.register(journalRoutes, { prefix: '/api' });
   await app.register(checkInsRoutes, { prefix: '/api' });
   await app.register(tasksRoutes, { prefix: '/api' });
+  await app.register(bugsRoutes, { prefix: '/api' });
   await app.register(searchRoutes, { prefix: '/api' });
   await app.register(eventsRoutes, { prefix: '/api' });
   await app.register(settingsRoutes, { prefix: '/api' });

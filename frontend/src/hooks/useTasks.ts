@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { useApi } from '@/hooks/useApi';
+import { useListChanges } from '@/hooks/useListChanges';
 import { api, type ChangelogInput, type SubtaskPatch, type Task, type TaskInput, type TaskPatch } from '@/lib/api';
-import { notifyError } from '@/lib/notice';
 import { groupNames, moveTask } from '@/lib/tasks';
 
 export type TaskActions = {
@@ -17,30 +16,10 @@ export type TaskActions = {
   removeChange: (taskId: string, id: string) => Promise<boolean>;
 };
 
-type Guess = { basedOn: Task[] | null; tasks: Task[] };
-
-/**
- * A project's tasks and everything that changes them. A change shows at once and is then replaced by what the backend
- * stored; if it fails, the list goes back and a notice says why. Actions answer whether they worked.
- */
+/** A project's tasks and everything that changes them, each change shown at once (useListChanges). Actions answer whether they worked. */
 export function useTasks(slug: string, version: number) {
   const { data, error, loading, refetch } = useApi(() => api.tasks.list(slug), `tasks:${version}`);
-  const [guess, setGuess] = useState<Guess | null>(null);
-  const tasks = guess && guess.basedOn === data ? guess.tasks : data ?? [];
-
-  const run = async (request: () => Promise<unknown>, expected?: Task[]): Promise<boolean> => {
-    if (expected) setGuess({ basedOn: data, tasks: expected });
-    try {
-      await request();
-      return true;
-    } catch (err) {
-      setGuess(null);
-      notifyError(err);
-      return false;
-    } finally {
-      refetch();
-    }
-  };
+  const { items: tasks, run } = useListChanges(data, refetch);
 
   const withTask = (id: string, change: (task: Task) => Task) => tasks.map((task) => (task.id === id ? change(task) : task));
 

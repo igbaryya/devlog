@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CheckIn, Task } from '@/lib/api';
+import type { Bug, CheckIn, Task } from '@/lib/api';
+import { filterBugs, groupBugs, isBroken, NO_BUG_FILTER } from '@/lib/bugs';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
 import { askedNow, averageSatisfaction, partOfDay } from '@/lib/checkIn';
 import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
@@ -234,5 +235,31 @@ describe('marbling', () => {
       const held = radii.slice(i).reduce((sum, radius) => sum + Math.PI * radius ** 2, 0);
       expect(areaOf(ring.path) / held).toBeCloseTo(1, 2);
     });
+  });
+});
+
+const bug = (number: number, fields: Partial<Bug> = {}): Bug => ({
+  id: `bug_devlog-${number}`, title: `Bug ${number}`, description: '', status: 'open', severity: 'medium', task: null, created: '2026-12-19', updated: null, resolved: null, changelog: [], revision: '', ...fields,
+});
+
+describe('bugs', () => {
+  it('lists them under their status, the worst first and then the one reported last', () => {
+    const bugs = [bug(1), bug(2, { severity: 'critical' }), bug(10), bug(3, { status: 'verified' }), bug(4, { status: 'fixed', severity: 'low' })];
+    expect(groupBugs(bugs).map(({ status, bugs }) => [status, bugs.map((b) => b.id)])).toEqual([
+      ['open', ['bug_devlog-2', 'bug_devlog-10', 'bug_devlog-1']],
+      ['fixed', ['bug_devlog-4']],
+      ['verified', ['bug_devlog-3']],
+    ]);
+  });
+
+  it('finds them by severity, or by words in them, their task and their fix', () => {
+    const bugs = [bug(1, { severity: 'high', task: 'DEV-004' }), bug(2, { changelog: [{ id: 'bug_devlog-2_c1', date: null, by: 'you', text: 'Typos are fixed', commits: ['a1b2c3d'] }] })];
+    expect(filterBugs(bugs, { ...NO_BUG_FILTER, severity: 'high' }).map((b) => b.id)).toEqual(['bug_devlog-1']);
+    expect(filterBugs(bugs, { ...NO_BUG_FILTER, search: 'dev-004' }).map((b) => b.id)).toEqual(['bug_devlog-1']);
+    expect(filterBugs(bugs, { ...NO_BUG_FILTER, search: 'a1b2c3d typos' }).map((b) => b.id)).toEqual(['bug_devlog-2']);
+  });
+
+  it('counts a bug as broken until its fix is in', () => {
+    expect((['open', 'in-progress', 'fixed', 'verified', 'wont-fix'] as const).map((status) => isBroken(bug(1, { status })))).toEqual([true, true, false, false, false]);
   });
 });

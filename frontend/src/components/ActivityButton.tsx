@@ -38,16 +38,23 @@ function RecentActivity({ opening }: { opening: number }) {
   );
 }
 
+/** Where something that happened is: on its task, its bug, or its day. */
+function activityLink(slug: string, { taskId, bugId, date }: Activity): string {
+  if (taskId) return `/${slug}/tasks?task=${taskId}`;
+  if (bugId) return `/${slug}/bugs?bug=${bugId}`;
+  return `/${slug}/journal/${date}`;
+}
+
 function ActivityLink({ slug, event }: { slug: string; event: Activity }) {
   return (
     <Link
-      to={event.taskId ? `/${slug}/tasks?task=${event.taskId}` : `/${slug}/journal/${event.date}`}
+      to={activityLink(slug, event)}
       onClick={(e) => closePopover(e.currentTarget)}
       className="block rounded-[10px] px-2.5 py-2 text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
     >
       <span className="block leading-snug break-words">{event.text}</span>
       <span className="mt-1 flex items-baseline gap-2 text-xs text-muted-foreground" title={formatDateTime(event.at)}>
-        <span className="font-mono text-[11px]">{event.taskId ?? formatShortDay(event.date!)}</span>
+        <span className="font-mono text-[11px]">{event.taskId ?? event.bugId ?? formatShortDay(event.date!)}</span>
         {actorLabel(event.actor)}, {timeAgo(event.at)}
       </span>
     </Link>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, GitCommitHorizontal, Home, ListTodo, Settings } from 'lucide-react';
+import { BookOpen, Bug, GitCommitHorizontal, Home, ListTodo, Settings } from 'lucide-react';
 import {
   Button,
   Sidebar,
@@ -25,11 +25,13 @@ import { ProjectSwitcher } from '@/components/ProjectSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { useApi } from '@/hooks/useApi';
 import { api, type Project } from '@/lib/api';
+import { isBroken } from '@/lib/bugs';
 
 const NAV = [
   { section: '', label: 'Overview', icon: Home },
   { section: 'journal', label: 'Journal', icon: BookOpen },
   { section: 'tasks', label: 'Tasks', icon: ListTodo },
+  { section: 'bugs', label: 'Bugs', icon: Bug },
   { section: 'changelog', label: 'Changelog', icon: GitCommitHorizontal },
 ];
 
@@ -78,6 +80,7 @@ export function AppSidebar({ project, projects, version, onProjectCreated }: Pro
                       <span>{label}</span>
                     </SidebarMenuButton>
                     {to === 'tasks' && <ActiveCount key={project.slug} slug={project.slug} version={version} />}
+                    {to === 'bugs' && <BrokenCount key={project.slug} slug={project.slug} version={version} />}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
@@ -128,4 +131,12 @@ function ActiveCount({ slug, version }: { slug: string; version: number }) {
   const { data } = useApi(() => api.projects.overview(slug), `active:${version}`);
   if (!data?.active.length) return null;
   return <SidebarMenuBadge title="In progress, in review or blocked">{data.active.length}</SidebarMenuBadge>;
+}
+
+/** How many bugs are still broken: reported, or being fixed. */
+function BrokenCount({ slug, version }: { slug: string; version: number }) {
+  const { data } = useApi(() => api.bugs.list(slug), `broken:${version}`);
+  const broken = data?.filter(isBroken).length;
+  if (!broken) return null;
+  return <SidebarMenuBadge title="Open or being fixed">{broken}</SidebarMenuBadge>;
 }

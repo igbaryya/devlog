@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { PenLine, X } from 'lucide-react';
 import { ChangeForm } from '@/components/ChangeForm';
-import type { TaskActions } from '@/hooks/useTasks';
 import type { ChangelogEntry, ChangelogInput } from '@/lib/api';
+import type { ChangeActions } from '@/lib/changelog';
 import { byRepo, type Commit, type RepoCommits } from '@/lib/commits';
 
-type Props = { taskId: string; entries: ChangelogEntry[]; byline: (entry: ChangelogEntry) => string; actions: TaskActions };
+type Props = { ownerId: string; entries: ChangelogEntry[]; byline: (entry: ChangelogEntry) => string; actions: ChangeActions };
 
-/** Changes of one task, each with the commits it is in. `byline` is who made it and, where that isn't clear, when. With the
+/** Changes of one task or bug (`ownerId`), each with the commits it is in. `byline` is who made it and, where that isn't clear, when. With the
  * room for it, the commits and the byline have columns of their own beside the text. */
-export function ChangeList({ taskId, entries, byline, actions }: Props) {
+export function ChangeList({ ownerId, entries, byline, actions }: Props) {
   return (
     <ul className="@container">
       {entries.map((entry) => (
@@ -17,8 +17,8 @@ export function ChangeList({ taskId, entries, byline, actions }: Props) {
           key={entry.id}
           entry={entry}
           byline={byline(entry)}
-          onSave={(input) => actions.updateChange(taskId, entry.id, input)}
-          onRemove={() => actions.removeChange(taskId, entry.id)}
+          onSave={(input) => actions.updateChange(ownerId, entry.id, input)}
+          onRemove={() => actions.removeChange(ownerId, entry.id)}
         />
       ))}
     </ul>

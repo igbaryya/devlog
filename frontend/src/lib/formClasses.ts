@@ -8,3 +8,6 @@ export const writingClass =
 
 /** A small button among what a page holds. On a bar or in a dialog, use Glisse's Button. */
 export const iconButtonClass = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40';
+
+/** The button that opens a menu of choices, showing the one chosen. */
+export const menuTriggerClass = 'inline-flex h-8 max-w-full items-center gap-2 rounded-lg px-2 text-sm transition-colors hover:bg-muted';

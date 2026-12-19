@@ -11,7 +11,7 @@ import { TaskForm } from '@/components/TaskForm';
 import { PriorityIcon, StatusIcon } from '@/components/TaskIcons';
 import { TaskList } from '@/components/TaskList';
 import { TaskPanel } from '@/components/TaskPanel';
-import { useOpenTask } from '@/hooks/useOpenTask';
+import { useOpenRecord } from '@/hooks/useOpenRecord';
 import { useProject } from '@/hooks/useProject';
 import { shortcutLabel, useShortcut } from '@/hooks/useShortcut';
 import { useStoredView } from '@/hooks/useStoredView';
@@ -28,7 +28,7 @@ const VIEWS: SegmentOption<View>[] = [
 export function Tasks() {
   const { project, version } = useProject();
   const { tasks, groups, actions, error, loading } = useTasks(project.slug, version);
-  const { openId, openTask, open } = useOpenTask(tasks);
+  const { openId, openRecord: openTask, open } = useOpenRecord(tasks, 'task');
   const [view, setView] = useStoredView('devlog-task-view', VIEWS);
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
   const [sort, setSort] = useState<TaskSort | null>(null);

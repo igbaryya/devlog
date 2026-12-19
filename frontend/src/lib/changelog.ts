@@ -1,6 +1,13 @@
-import type { ChangelogEntry, Task } from '@/lib/api';
+import type { ChangelogEntry, ChangelogInput, Task } from '@/lib/api';
 import { actorLabel, wordMatcher } from '@/lib/tasks';
 import { formatShortDay } from '@/lib/time';
+
+/** What changes the changelog of a task or a bug, `ownerId` being its ID. Each answers whether it worked. */
+export type ChangeActions = {
+  addChange: (ownerId: string, input: ChangelogInput) => Promise<boolean>;
+  updateChange: (ownerId: string, id: string, input: ChangelogInput) => Promise<boolean>;
+  removeChange: (ownerId: string, id: string) => Promise<boolean>;
+};
 
 /** A task with some of its changes, the latest first. */
 export type TaskChanges = { task: Task; entries: ChangelogEntry[] };

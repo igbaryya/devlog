@@ -9,7 +9,7 @@ import { clip, type Range, type TextPiece } from './searchSnippet';
 import type { Word } from './searchText';
 
 /**
- * Search over a project's journal and tasks. Each part of the query is scored on its own with BM25, the usual keyword
+ * Search over a project's journal, tasks and bugs. Each part of the query is scored on its own with BM25, the usual keyword
  * ranking: a rare word says more than a common one, a word repeated in a passage adds less each time, and a long passage gets no
  * advantage. Then the parts come together, and a result that has all of them always goes before one that doesn't.
  */
@@ -39,7 +39,7 @@ export interface SearchResult extends SearchDocument {
 
 export interface SearchResults {
   results: SearchResult[];
-  counts: { journal: number; task: number };
+  counts: { journal: number; task: number; bug: number };
   period: Period | null;
   corrected: SearchQuery['corrected'];
   /** Other wordings that were found for a word. */
@@ -51,8 +51,8 @@ type Ranked = { document: SearchDocument; matches: Match[]; missing: QueryPart[]
 
 export async function search(store: Store, slug: string, { q, kind }: SearchInput, now = new Date()): Promise<SearchResults> {
   const index = await getIndex(store, slug);
-  const named = taskById(index, q);
-  // Next to the task itself, only the places that mention it by its ID.
+  const named = byId(index, q);
+  // Next to the task or bug itself, only the places that mention it by its ID.
   const query = readQuery(named ? `"${named.id}"` : q, index, now);
   const ranked = query.parts.length ? rank(index, query, now) : inPeriod(index, query.period);
   const found = named ? [asWhole(index, named), ...ranked.filter(({ document }) => document !== named)] : ranked;
@@ -61,7 +61,7 @@ export async function search(store: Store, slug: string, { q, kind }: SearchInpu
   const results = shown.map((result) => toResult(result, query.parts, index.lexicon));
   return {
     results: results.map(({ result }) => result),
-    counts: { journal: countKind(found, 'journal'), task: countKind(found, 'task') },
+    counts: { journal: countKind(found, 'journal'), task: countKind(found, 'task'), bug: countKind(found, 'bug') },
     period: query.period,
     corrected: query.corrected,
     related: describeRelated(query.parts, results.flatMap(({ wordings }) => wordings)),
@@ -121,7 +121,7 @@ const isWithin = ({ date }: SearchDocument, period: Period | null) => !period ||
 
 const total = ({ scores }: Match) => [...scores.values()].reduce((sum, score) => sum + score, 0);
 
-/** Tier 0 has every part in one passage, tier 1 has them spread over the day or task, and each missing part is one tier further down. */
+/** Tier 0 has every part in one passage, tier 1 has them spread over the day, task or bug, and each missing part is one tier further down. */
 function rankDocument(document: SearchDocument, found: Match[], parts: QueryPart[], now: Date): Ranked {
   const matches = found.sort((a, b) => b.scores.size - a.scores.size || total(b) - total(a));
   const missing = parts.filter((part) => !matches.some(({ scores }) => scores.has(part)));
@@ -135,7 +135,7 @@ function recency({ date }: SearchDocument, now: Date): number {
   return 1 + RECENCY_BOOST * 0.5 ** (days / RECENCY_HALF_LIFE_DAYS);
 }
 
-/** A day or task that is a result as a whole, not for particular words in it: shown by its opening passage. */
+/** A day, task or bug that is a result as a whole, not for particular words in it: shown by its opening passage. */
 const asWhole = ({ passages }: SearchIndex, document: SearchDocument): Ranked => ({
   document,
   matches: [{ passage: passages.find((passage) => passage.document === document)!, scores: new Map() }],
@@ -151,10 +151,13 @@ function inPeriod(index: SearchIndex, period: Period | null): Ranked[] {
 }
 
 const TASK_ID = /^([a-z0-9-]{2,3})-0*(\d+)$/i;
+const BUG_ID = /^bug_[a-z0-9-]+-\d+$/i;
 
-/** The task whose ID was typed. */
-function taskById({ documents }: SearchIndex, q: string): SearchDocument | undefined {
-  const [, prefix, number] = q.trim().match(TASK_ID) ?? [];
+/** The task or bug whose ID was typed. */
+function byId({ documents }: SearchIndex, q: string): SearchDocument | undefined {
+  const typed = q.trim();
+  if (BUG_ID.test(typed)) return documents.find(({ kind, id }) => kind === 'bug' && id === typed.toLowerCase());
+  const [, prefix, number] = typed.match(TASK_ID) ?? [];
   return number === undefined ? undefined : documents.find(({ kind, id }) => kind === 'task' && id === `${prefix.toUpperCase()}-${number.padStart(3, '0')}`);
 }
 

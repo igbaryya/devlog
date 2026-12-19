@@ -58,13 +58,15 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | Tool | What it does |
 |---|---|
 | `list_projects` | Every project; with `cwd`, also which one is developed in that folder |
-| `get_context` | Today's entry, the one before it, your check-in for today, open tasks, tasks finished in the last week, and days that want a summary |
+| `get_context` | Today's entry, the one before it, your check-in for today, open tasks, tasks finished in the last week, open bugs, and days that want a summary |
 | `get_journal` / `write_journal` | Read a day's entry; create it, rework the sections that changed, or sum up a day you flagged |
-| `search` | Passages in the journal and tasks, by what they are about |
+| `search` | Passages in the journal, tasks and bugs, by what they are about |
 | `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its changelog and history |
 | `create_task` / `update_task` / `delete_task` | Tasks, and the group each is in |
 | `create_subtask` / `update_subtask` / `delete_subtask` | Subtasks |
-| `create_changelog_entry` / `update_changelog_entry` / `delete_changelog_entry` | What changed for a task, with its commits |
+| `list_bugs` / `get_bug` | Bugs by status, severity or exact words; one bug with its changelog and history |
+| `report_bug` / `update_bug` / `delete_bug` | Bugs an agent found and didn't fix, and how far each is |
+| `create_changelog_entry` / `update_changelog_entry` / `delete_changelog_entry` | What changed for a task, or what fixed a bug, with its commits |
 
 What DevLog enforces, whatever the agent does:
 
@@ -72,8 +74,9 @@ What DevLog enforces, whatever the agent does:
 - **A quote for every day.** A new entry needs one: a short line of the agent's own, shown on the overview. It is kept as `quote`
   in the entry's frontmatter, and an agent may replace it.
 - **No code in the journal.** Code blocks are refused.
-- **Done needs a reason.** Setting a task to done takes a note on what confirmed it, which goes into the task's history.
-- **No duplicate tasks.** A title that already exists is refused unless the agent says it is meant.
+- **Done needs a reason.** Setting a task to done takes a note on what confirmed it, which goes into the task's history. So does
+  setting a bug to verified or won't fix.
+- **No duplicate tasks or bugs.** A title that already exists is refused unless the agent says it is meant.
 
 ## Your edits
 
@@ -81,7 +84,7 @@ You can edit anything, in the portal or in a text editor.
 
 - **In the journal:** DevLog remembers which passages an agent wrote. Every other passage is yours, and an agent's update
   is refused unless it keeps yours word for word. It also can't bring back a passage you removed.
-- **In tasks:** an agent has to have read the current title and description before it can change them.
+- **In tasks and bugs:** an agent has to have read the current title and description before it can change them.
 - **In a changelog:** an agent can't change or delete an entry you wrote. One of its own that you edit becomes yours.
 - **At the same time:** if an agent writes while you are editing the same entry, your save merges the two versions by
   passage. If you both changed the same task description, the portal tells you and keeps what you typed.
@@ -138,11 +141,29 @@ finds changes by their text, a commit, or their task, and a task opens beside th
 
 An entry can have several commits, or none. DevLog checks how a commit is written, not whether it exists.
 
+## Bugs
+
+The **Bugs** page lists the project's bugs by status, the worst first, and one opens beside the list as a task does. ⌘N reports
+a bug and ⌘F goes to the search.
+
+| Status | Means |
+|---|---|
+| Open | Reported, nobody is on it |
+| In progress | Being fixed |
+| Fixed | The fix is in and waits for your check |
+| Verified | Someone confirmed it works |
+| Won't fix | It stays as it is |
+
+- **Agents report what they find.** A bug an agent comes across and doesn't fix, it reports, unless it is already open. A fix
+  goes into the bug's changelog with its commits.
+- **A bug can name the task it belongs to**, and opens it from there.
+- IDs are the project's slug and a number: `bug_shop-1`. The sidebar counts the bugs still open or being fixed.
+
 ## Search
 
 ⌘K (Ctrl+K) searches the open project from any page, and opens a day at the passage it found.
 
-The **Tasks** and **Changelog** pages have a search of their own. On Tasks, ⌘F goes to it and ⌘N opens a new task. A browser's
+The **Tasks**, **Bugs** and **Changelog** pages have a search of their own. On Tasks, ⌘F goes to it and ⌘N opens a new task. A browser's
 tab keeps ⌘N for a new window, so that one needs DevLog in a window of its own. In Chrome: **Cast, save and share → Install
 page as app**.
 
@@ -155,10 +176,11 @@ page as app**.
 | `paypal last week` | Only that week. Also `yesterday`, `november`, `3 dec`, `last 7 days`, `2026-12-03` |
 | `"build server"` | Exactly these words |
 | `SHO-001` | That task, and where it is mentioned |
-| `a1b2c3d` | The task whose changelog has that commit. The start of a hash is enough; more of it than the changelog has finds nothing |
+| `bug_shop-1` | That bug |
+| `a1b2c3d` | The task or bug whose changelog has that commit. The start of a hash is enough; more of it than the changelog has finds nothing |
 
-Each bullet, paragraph, task title, subtask and changelog entry is scored on its own, with BM25. Days and tasks that have
-all your words come first. When none has them all, the closest ones show what they lack.
+Each bullet, paragraph, task title, subtask and changelog entry is scored on its own, with BM25. Days, tasks and bugs that
+have all your words come first. When none has them all, the closest ones show what they lack.
 
 **Your own names.** The journal is in plain English, so it says "the build server" where you would look for Jenkins. The
 list of such names is in **Settings → Search words**. Agents add to it as they write, only for wordings that are really in
@@ -203,6 +225,8 @@ projects/
     check-ins/2026-01-15.md your plan for the day, how it went, and how satisfied you were
     tasks/tasks.md          every task with its changelog, in board order
     tasks/history.md        what changed, when, and who did it
+    bugs/bugs.md            every bug with its changelog
+    bugs/history.md         the same for bugs
 trash/                      deleted projects; move a folder back to restore it
 ```
 

@@ -18,8 +18,9 @@ describe('search', () => {
   it('shows a title that was found once, as the title', () => {
     const title = { section: null, pieces: [{ text: 'Move the ', hit: false }, { text: 'server', hit: true }] };
     const other = { section: 'Subtasks', pieces: [{ text: 'Stop the old server', hit: false }] };
-    const result = { kind: 'task', id: 'A', date: '', task: { title: 'Move the server', status: 'todo', priority: 'low' }, passages: [title, other], more: 0, missing: [] } as SearchResult;
+    const result = { kind: 'task', id: 'A', date: '', task: { title: 'Move the server', status: 'todo', priority: 'low' }, bug: null, passages: [title, other], more: 0, missing: [] } as SearchResult;
     expect(splitTitle(result)).toEqual({ title: title.pieces, passages: [other] });
+    expect(splitTitle({ ...result, kind: 'bug', task: null, bug: { title: 'Move the server', status: 'open', severity: 'high' } })).toEqual({ title: title.pieces, passages: [other] });
     expect(splitTitle({ ...result, task: null })).toEqual({ title: null, passages: [title, other] });
   });
 });

@@ -1,35 +1,40 @@
-import { historyFile } from '../storage/paths';
+import { bugHistoryFile, historyFile } from '../storage/paths';
 import type { Store } from '../storage/store';
 import type { Actor } from '../utils/actor';
 
-/** tasks/history.md: one line per change, oldest first, appended to and never rewritten. */
+/** What happened to tasks or to bugs: one line per change, oldest first, appended to and never rewritten. */
 
-export interface TaskEvent {
+export type HistoryLog = { file: (slug: string) => string; title: string };
+
+export const TASK_HISTORY: HistoryLog = { file: historyFile, title: 'Task history' };
+export const BUG_HISTORY: HistoryLog = { file: bugHistoryFile, title: 'Bug history' };
+
+/** `id` is the task or bug the change was made to. */
+export interface HistoryEvent {
   at: string;
-  taskId: string;
+  id: string;
   actor: string;
   text: string;
 }
 
-const HEADER = '# Task history\n\n';
 const LINE = /^- (\S+) \| (\S+) \| ([^|]+) \| (.+)$/;
 
-export async function recordHistory(store: Store, slug: string, actor: Actor, taskId: string, changes: string[]) {
+export async function recordHistory(store: Store, log: HistoryLog, slug: string, actor: Actor, id: string, changes: string[]) {
   if (!changes.length) return;
   const at = new Date().toISOString();
-  const lines = changes.map((text) => `- ${at} | ${taskId} | ${actor.name} | ${text.replace(/\s+/g, ' ')}\n`).join('');
-  const isNew = (await store.read(historyFile(slug))) === null;
-  await store.append(historyFile(slug), isNew ? HEADER + lines : lines);
+  const lines = changes.map((text) => `- ${at} | ${id} | ${actor.name} | ${text.replace(/\s+/g, ' ')}\n`).join('');
+  const isNew = (await store.read(log.file(slug))) === null;
+  await store.append(log.file(slug), isNew ? `# ${log.title}\n\n${lines}` : lines);
 }
 
 /** Newest first. */
-export async function readHistory(store: Store, slug: string): Promise<TaskEvent[]> {
-  const text = (await store.read(historyFile(slug))) ?? '';
+export async function readHistory(store: Store, log: HistoryLog, slug: string): Promise<HistoryEvent[]> {
+  const text = (await store.read(log.file(slug))) ?? '';
   return text
     .split('\n')
     .flatMap((line) => {
       const match = line.match(LINE);
-      return match ? [{ at: match[1], taskId: match[2], actor: match[3].trim(), text: match[4] }] : [];
+      return match ? [{ at: match[1], id: match[2], actor: match[3].trim(), text: match[4] }] : [];
     })
     .reverse();
 }

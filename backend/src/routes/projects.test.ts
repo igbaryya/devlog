@@ -100,7 +100,7 @@ describe('projects', () => {
     expect(saved.json().words).toEqual([['Jenkins', 'build server']]);
 
     const found = await get('/projects/devlog/search?q=jenkins');
-    expect(found.counts).toEqual({ journal: 1, task: 1 });
+    expect(found.counts).toEqual({ journal: 1, task: 1, bug: 0 });
     expect((await get('/projects/devlog/search?q=jenkins&kind=journal')).results).toMatchObject([
       { id: '2026-12-14', passages: [{ section: 'Overview', pieces: [{ text: 'The ', hit: false }, { text: 'build server', hit: true }, { text: ' moved.', hit: false }] }] },
     ]);

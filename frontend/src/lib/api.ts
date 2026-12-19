@@ -2,6 +2,8 @@ const BASE_URL = '/api';
 
 export type TaskStatus = 'backlog' | 'todo' | 'in-progress' | 'in-review' | 'done' | 'blocked';
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
+export type BugStatus = 'open' | 'in-progress' | 'fixed' | 'verified' | 'wont-fix';
+export type BugSeverity = 'low' | 'medium' | 'high' | 'critical';
 
 export type Project = {
   slug: string;
@@ -39,7 +41,7 @@ export type JournalSummary = Omit<JournalEntry, 'content' | 'revision'> & { exce
 
 export type Subtask = { id: string; title: string; done: boolean };
 
-/** Something that was changed for a task, and the commits it is in. */
+/** Something that was changed for a task or a bug, and the commits it is in. */
 export type ChangelogEntry = {
   id: string;
   /** YYYY-MM-DD, or null for one typed into the file by hand. */
@@ -81,7 +83,30 @@ export type TaskPatch = Partial<Pick<Task, 'title' | 'description' | 'status' | 
 export type SubtaskPatch = Partial<Pick<Subtask, 'title' | 'done'>>;
 export type ChangelogInput = Pick<ChangelogEntry, 'text' | 'commits'>;
 
-export type Activity = { at: string; actor: string; text: string; taskId: string | null; date: string | null };
+export type Bug = {
+  /** bug_ and the project's slug, then the number: bug_devlog-12. */
+  id: string;
+  title: string;
+  description: string;
+  status: BugStatus;
+  severity: BugSeverity;
+  /** The task it belongs to, when there is one. */
+  task: string | null;
+  created: string;
+  updated: string | null;
+  /** When it was fixed or set to stay as it is. Null while that still has to happen. */
+  resolved: string | null;
+  /** Oldest first: the fix, with the commits it is in. */
+  changelog: ChangelogEntry[];
+  revision: string;
+};
+
+export type BugEvent = { at: string; bugId: string; actor: string; text: string };
+export type BugDetails = Bug & { history: BugEvent[] };
+export type BugInput = Pick<Bug, 'title'> & Partial<Pick<Bug, 'description' | 'status' | 'severity' | 'task'>>;
+export type BugPatch = Partial<Pick<Bug, 'title' | 'description' | 'status' | 'severity' | 'task' | 'revision'>>;
+
+export type Activity = { at: string; actor: string; text: string; taskId: string | null; bugId: string | null; date: string | null };
 
 /** A look back at earlier days, oldest first. The text is Markdown from the journal. */
 export type Memory = { title: string; days: { date: string; text: string }[] };
@@ -115,17 +140,18 @@ export type Overview = {
   counts: Record<TaskStatus, number>;
 };
 
-export type SearchKind = 'journal' | 'task';
+export type SearchKind = 'journal' | 'task' | 'bug';
 
 /** A piece of a passage; `hit` is what the search found. */
 export type TextPiece = { text: string; hit: boolean };
 
 export type SearchResult = {
   kind: SearchKind;
-  /** The date of a day, the ID of a task. */
+  /** The date of a day, the ID of a task or a bug. */
   id: string;
   date: string;
   task: Pick<Task, 'title' | 'status' | 'priority'> | null;
+  bug: Pick<Bug, 'title' | 'status' | 'severity'> | null;
   passages: { section: string | null; pieces: TextPiece[] }[];
   /** Passages that match as well but aren't included. */
   more: number;
@@ -175,6 +201,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 const tasksPath = (slug: string, id = '') => `/projects/${slug}/tasks${id && `/${id}`}`;
 const subtasksPath = (slug: string, taskId: string, id = '') => `${tasksPath(slug, taskId)}/subtasks${id && `/${id}`}`;
 const changelogPath = (slug: string, taskId: string, id = '') => `${tasksPath(slug, taskId)}/changelog${id && `/${id}`}`;
+const bugsPath = (slug: string, id = '') => `/projects/${slug}/bugs${id && `/${id}`}`;
+const bugChangelogPath = (slug: string, bugId: string, id = '') => `${bugsPath(slug, bugId)}/changelog${id && `/${id}`}`;
 
 export const api = {
   projects: {
@@ -217,6 +245,19 @@ export const api = {
     create: (slug: string, taskId: string, body: ChangelogInput) => request<Task>(changelogPath(slug, taskId), json('POST', body)),
     update: (slug: string, taskId: string, id: string, body: ChangelogInput) => request<Task>(changelogPath(slug, taskId, id), json('PATCH', body)),
     remove: (slug: string, taskId: string, id: string) => request<Task>(changelogPath(slug, taskId, id), { method: 'DELETE' }),
+  },
+  bugs: {
+    list: (slug: string) => request<Bug[]>(bugsPath(slug)),
+    get: (slug: string, id: string) => request<BugDetails>(bugsPath(slug, id)),
+    // As with tasks: a title typed on purpose is the developer's to repeat.
+    create: (slug: string, body: BugInput) => request<Bug>(bugsPath(slug), json('POST', { ...body, allowDuplicate: true })),
+    update: (slug: string, id: string, body: BugPatch) => request<Bug>(bugsPath(slug, id), json('PATCH', body)),
+    remove: (slug: string, id: string) => request<{ deleted: string }>(bugsPath(slug, id), { method: 'DELETE' }),
+  },
+  bugChangelog: {
+    create: (slug: string, bugId: string, body: ChangelogInput) => request<Bug>(bugChangelogPath(slug, bugId), json('POST', body)),
+    update: (slug: string, bugId: string, id: string, body: ChangelogInput) => request<Bug>(bugChangelogPath(slug, bugId, id), json('PATCH', body)),
+    remove: (slug: string, bugId: string, id: string) => request<Bug>(bugChangelogPath(slug, bugId, id), { method: 'DELETE' }),
   },
   search: (slug: string, q: string, kind?: SearchKind) => request<SearchResults>(`/projects/${slug}/search?${new URLSearchParams({ q, ...(kind && { kind }) })}`),
   settings: () => request<Settings>('/settings'),

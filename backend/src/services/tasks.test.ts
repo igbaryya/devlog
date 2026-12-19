@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createChangelogEntrySchema, createTaskSchema } from '../schemas/tasks';
+import { createChangelogEntrySchema } from '../schemas/records';
+import { createTaskSchema } from '../schemas/tasks';
 import type { Store } from '../storage/store';
 import { storeWithProject } from '../test/helpers';
 import { agentActor, uiActor } from '../utils/actor';

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronRight, Folder, FolderOpen } from 'lucide-react';
+import { ArrowDown, ArrowUp, Folder, FolderOpen } from 'lucide-react';
+import { FoldButton } from '@/components/FoldButton';
 import { InlineName } from '@/components/InlineName';
 import { QuickAdd } from '@/components/QuickAdd';
 import { SubtaskList } from '@/components/SubtaskList';
@@ -102,20 +103,6 @@ function ProgressFill({ progress: { total, done, moving } }: { progress: Progres
       <div className="bg-status-done/22 transition-[width] duration-500 ease-settle" style={width(done)} />
       <div className="bg-status-in-progress/20 transition-[width] duration-500 ease-settle" style={width(moving)} />
     </div>
-  );
-}
-
-function FoldButton({ open, label, onToggle, className }: { open: boolean; label: string; onToggle: () => void; className: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      aria-label={label}
-      className={`flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground ${className}`}
-    >
-      <ChevronRight size={14} className={`transition-transform duration-200 ${open ? 'rotate-90' : ''}`} />
-    </button>
   );
 }
 

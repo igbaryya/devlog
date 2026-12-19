@@ -136,6 +136,39 @@ describe('MCP endpoint', () => {
     expect(refused.content[0].text).toContain('expected a commit such as a1b2c3d');
   });
 
+  it('lets an agent report a bug, log its fix on it, and find it again', async () => {
+    const { bug } = (await call('report_bug', { project: 'devlog', title: 'The export is empty', severity: 'high', description: 'Export a project: the file has no rows.' })).structuredContent;
+    expect(bug.id).toBe('bug_devlog-1');
+    expect((await call('get_context', { project: 'devlog' })).structuredContent.openBugs).toMatchObject([{ id: bug.id, severity: 'high', status: 'open' }]);
+
+    const both = await call('create_changelog_entry', { project: 'devlog', taskId: 'DEV-001', bugId: bug.id, text: 'Rows are written again' });
+    expect(both.content[0].text).toContain('Send taskId or bugId');
+    const { bug: logged } = (await call('create_changelog_entry', { project: 'devlog', bugId: bug.id, text: 'Rows are written again', commits: ['acme/web@a1b2c3d'] })).structuredContent;
+    expect(logged.changelog).toMatchObject([{ id: 'bug_devlog-1_c1', by: 'devlog-test' }]);
+    await call('update_changelog_entry', { project: 'devlog', bugId: bug.id, id: 'bug_devlog-1_c1', commits: ['acme/web@a1b2c3d', 'acme/web@b2c3d4e'] });
+    expect((await call('update_changelog_entry', { project: 'devlog', bugId: bug.id, id: 'DEV-001_c1', text: 'x' })).content[0].text).toContain('bug_devlog-1_c1');
+    expect((await call('update_bug', { project: 'devlog', id: bug.id, status: 'verified' })).content[0].text).toContain('what confirmed');
+    await call('update_bug', { project: 'devlog', id: bug.id, status: 'fixed' });
+
+    expect((await call('search', { project: 'devlog', q: 'BUG_devlog-1' })).structuredContent.results[0]).toMatchObject({ kind: 'bug', id: bug.id, bug: { status: 'fixed' } });
+    expect((await call('search', { project: 'devlog', q: 'export rows', kind: 'bug' })).structuredContent.results).toMatchObject([{ id: bug.id }]);
+    expect(await get(`/projects/devlog/bugs/${bug.id}`)).toMatchObject({ changelog: [{ commits: ['acme/web@a1b2c3d', 'acme/web@b2c3d4e'] }], history: { length: 4 } });
+    await call('delete_bug', { project: 'devlog', id: bug.id });
+  });
+
+  it('keeps bugs for the portal over REST', async () => {
+    const send = (method: 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => app.inject({ method, url: `/api/projects/devlog${url}`, payload, headers: LOCAL_WRITE });
+    const created = await send('POST', '/bugs', { title: 'The footer covers the last row', severity: 'low' });
+    expect(created.statusCode).toBe(201);
+    const { id } = created.json();
+    expect((await send('PATCH', `/bugs/${id}`, { status: 'wont-fix' })).json()).toMatchObject({ status: 'wont-fix', resolved: expect.any(String) });
+    expect((await send('POST', `/bugs/${id}/changelog`, { text: 'Left as it is' })).statusCode).toBe(201);
+    expect((await send('PATCH', `/bugs/${id}`, { severity: 'severe' })).statusCode).toBe(400);
+    expect((await get('/projects/devlog/bugs?status=wont-fix')).map((b: { id: string }) => b.id)).toEqual([id]);
+    expect((await send('DELETE', `/bugs/${id}`)).json()).toEqual({ deleted: id });
+    expect((await app.inject({ method: 'GET', url: `/api/projects/devlog/bugs/${id}` })).statusCode).toBe(404);
+  });
+
   it('finds passages by other words, and reads a name the agent replaced under both', async () => {
     const { revision } = (await call('get_journal', { project: 'devlog' })).structuredContent.entry;
     const written = await call('write_journal', {

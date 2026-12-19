@@ -1,15 +1,14 @@
 import { FastifyInstance } from 'fastify';
 import { projectParamsSchema } from '../schemas/projects';
+import { createChangelogEntrySchema, updateChangelogEntrySchema } from '../schemas/records';
 import {
   changelogParamsSchema,
-  createChangelogEntrySchema,
   createSubtaskSchema,
   createTaskSchema,
   listTasksSchema,
   renameGroupSchema,
   subtaskParamsSchema,
   taskParamsSchema,
-  updateChangelogEntrySchema,
   updateSubtaskSchema,
   updateTaskSchema,
 } from '../schemas/tasks';

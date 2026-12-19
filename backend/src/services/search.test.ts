@@ -147,7 +147,7 @@ describe('search', () => {
   it('shows only the journal or only tasks, and counts both', async () => {
     const { results, counts } = await find('cookbook', 'task');
     expect(results.map(({ id }) => id)).toEqual(['REC-003']);
-    expect(counts).toEqual({ journal: 1, task: 1 });
+    expect(counts).toEqual({ journal: 1, task: 1, bug: 0 });
   });
 
   it('shows a task with its title and status', async () => {

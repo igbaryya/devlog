@@ -9,9 +9,14 @@ export const withoutPeriod = (query: string, { typed }: SearchPeriod) => query.r
 
 export const passageText = (pieces: TextPiece[]) => pieces.map((piece) => piece.text).join('');
 
-/** A task's title with what was found in it marked, and its other passages. Both are the same list for a day, which has no title. */
-export function splitTitle({ task, passages }: SearchResult) {
-  const title = task && passages.find(({ section, pieces }) => section === null && passageText(pieces) === task.title);
+/** The title of a task or a bug, or null for a day of the journal. */
+export const titleOf = ({ task, bug }: SearchResult) => (task ?? bug)?.title ?? null;
+
+/** A task's or bug's title with what was found in it marked, and its other passages. Both are the same list for a day, which has no title. */
+export function splitTitle(result: SearchResult) {
+  const { passages } = result;
+  const named = titleOf(result);
+  const title = named === null ? undefined : passages.find(({ section, pieces }) => section === null && passageText(pieces) === named);
   return { title: title?.pieces ?? null, passages: passages.filter((passage) => passage !== title) };
 }
 

@@ -1,0 +1,82 @@
+import { Link } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
+import { BugStatusMenu, SeverityMenu, TaskLinkMenu } from '@/components/BugMenus';
+import { ChangelogEditor } from '@/components/ChangelogEditor';
+import { DeleteRecord, DescriptionField, HistoryList, TitleField } from '@/components/RecordFields';
+import { PanelLayout, PanelSection, SidePanel } from '@/components/SidePanel';
+import { useApi } from '@/hooks/useApi';
+import type { BugActions } from '@/hooks/useBugs';
+import { useProject } from '@/hooks/useProject';
+import { api, type Bug, type Task } from '@/lib/api';
+import { iconButtonClass } from '@/lib/formClasses';
+import { formatDateTime, formatShortDay, timeAgo } from '@/lib/time';
+
+type Props = { bug: Bug | null; tasks: Task[]; actions: BugActions; onClose: () => void };
+
+/** The open bug, beside the list. */
+export function BugPanel({ bug, tasks, actions, onClose }: Props) {
+  return (
+    <SidePanel record={bug} label="Bug details" onClose={onClose}>
+      {(shown) => <BugDetails bug={shown} tasks={tasks} actions={actions} onClose={onClose} />}
+    </SidePanel>
+  );
+}
+
+function BugDetails({ bug, tasks, actions, onClose }: Props & { bug: Bug }) {
+  const deleted = `“${bug.title}” will be removed from the list. Its history stays, and ${bug.id} won’t be used again. A bug that was dealt with can keep its place as Verified or Won’t Fix.`;
+  return (
+    <PanelLayout id={bug.id} onClose={onClose} tools={<DeleteRecord id={bug.id} label="Delete bug" message={deleted} onDelete={async () => (await actions.remove(bug.id)) && onClose()} />}>
+      <div>
+        <TitleField text={bug.title} revision={bug.revision} onSave={(title, revision) => actions.update(bug.id, { title, revision })} />
+        <Fields bug={bug} tasks={tasks} actions={actions} />
+      </div>
+      <PanelSection title="Description">
+        <DescriptionField
+          text={bug.description}
+          revision={bug.revision}
+          empty="Add how to make it happen, what should happen, and what happens instead."
+          onSave={(description, revision) => actions.update(bug.id, { description, revision })}
+        />
+      </PanelSection>
+      <PanelSection title="Changelog">
+        <div className="-mx-2"><ChangelogEditor owner={bug} actions={actions} /></div>
+      </PanelSection>
+      <PanelSection title="History">
+        <History bugId={bug.id} />
+      </PanelSection>
+    </PanelLayout>
+  );
+}
+
+function Fields({ bug, tasks, actions }: { bug: Bug; tasks: Task[]; actions: BugActions }) {
+  const { project } = useProject();
+  return (
+    <dl className="mt-4 grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-y-1 text-sm [&>dt]:text-muted-foreground">
+      <dt>Status</dt>
+      <dd><BugStatusMenu status={bug.status} onChange={(status) => actions.update(bug.id, { status })} /></dd>
+      <dt>Severity</dt>
+      <dd><SeverityMenu severity={bug.severity} onChange={(severity) => actions.update(bug.id, { severity })} /></dd>
+      <dt>Task</dt>
+      <dd className="flex min-w-0 items-center">
+        <TaskLinkMenu taskId={bug.task} tasks={tasks} onChange={(task) => actions.update(bug.id, { task })} />
+        {bug.task && (
+          <Link to={`/${project.slug}/tasks?task=${bug.task}`} aria-label={`Open ${bug.task}`} title={`Open ${bug.task}`} className={iconButtonClass}><ArrowUpRight size={15} /></Link>
+        )}
+      </dd>
+      <dt>Reported</dt>
+      <dd className="px-2 py-1.5">{formatShortDay(bug.created)}</dd>
+      {bug.resolved && (
+        <>
+          <dt>Resolved</dt>
+          <dd className="px-2 py-1.5" title={formatDateTime(bug.resolved)}>{timeAgo(bug.resolved)}</dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+function History({ bugId }: { bugId: string }) {
+  const { project, version } = useProject();
+  const { data } = useApi(() => api.bugs.get(project.slug, bugId), `${bugId}:${version}`);
+  return <HistoryList events={data?.history} />;
+}
