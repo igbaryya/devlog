@@ -3,7 +3,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import { buildTestApp, LOCAL_WRITE, tempDataDir } from '../test/helpers';
-import { localDate } from '../utils/dates';
+import { daysAgo, localDate } from '../utils/dates';
 
 describe('projects', () => {
   let app: FastifyInstance;
@@ -94,6 +94,25 @@ describe('projects', () => {
     expect(lastDays.at(-1)).toEqual({ date: localDate(), satisfaction: 5 });
     expect(fs.existsSync(path.join(dataDir, `projects/devlog/check-ins/${localDate()}.md`))).toBe(true);
     expect((await send('PATCH', '/projects/devlog/check-ins/2026-13-01', { plan: 'x' })).statusCode).toBe(400);
+  });
+
+  it('shows an earlier day: the plan, how it went, what got done and the entry', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    await send('PATCH', '/projects/devlog/check-ins/2026-12-14', { plan: 'Ship it.', reflection: 'Shipped.', satisfaction: 4 });
+    await send('PUT', '/projects/devlog/journal/2026-12-15', { content: '## Overview\n\nA good start.' });
+    await send('POST', '/projects/devlog/tasks', { title: 'Pick a name', status: 'done' });
+
+    expect(await get('/projects/devlog/days')).toEqual(['2026-12-15', '2026-12-14']);
+    expect(await get('/projects/devlog/days/2026-12-14')).toMatchObject({
+      date: '2026-12-14',
+      checkIn: { plan: 'Ship it.', reflection: 'Shipped.', satisfaction: 4 },
+      entry: null,
+      done: [],
+    });
+    expect(await get('/projects/devlog/days/2026-12-15')).toMatchObject({ checkIn: null, entry: { content: '## Overview\n\nA good start.' } });
+    expect(await get(`/projects/devlog/days/${localDate()}`)).toMatchObject({ done: [{ id: 'DEV-001' }] });
+    expect(await get(`/projects/devlog/days/${localDate(daysAgo(1))}`)).toMatchObject({ done: [] });
+    expect((await app.inject({ method: 'GET', url: '/api/projects/devlog/days/2026-13-01' })).statusCode).toBe(400);
   });
 
   it('lists what happened lately, newest first', async () => {

@@ -3,7 +3,7 @@ import { parseDocument, renderDocument, type Metadata } from '../storage/frontma
 import { journalDir, journalFile } from '../storage/paths';
 import type { Store } from '../storage/store';
 import type { Actor } from '../utils/actor';
-import { localDate, longDate } from '../utils/dates';
+import { daysOfFiles, localDate, longDate } from '../utils/dates';
 import { badRequest, conflict, notFound } from '../utils/errors';
 import { fingerprint } from '../utils/hash';
 import { blockKey, excerpt, JOURNAL_SECTIONS, mergeEdits, passages, renderSections, replaceSections, type SectionTexts } from './journalText';
@@ -42,8 +42,6 @@ export type AgentJournalEntry = JournalEntry & { developerWrote: string[] };
 export type JournalSummary = Omit<JournalEntry, 'content' | 'revision'> & { excerpt: string };
 
 type StoredEntry = { data: Metadata; entry: JournalEntry };
-
-const ENTRY_FILE = /^(\d{4}-\d{2}-\d{2})\.md$/;
 
 const keyList = (value: unknown) => new Set(Array.isArray(value) ? value.map(String) : []);
 
@@ -95,10 +93,7 @@ export async function listEntries(store: Store, slug: string): Promise<JournalSu
 }
 
 /** Newest first. */
-async function entryDates(store: Store, slug: string): Promise<string[]> {
-  const names = await store.list(journalDir(slug));
-  return names.flatMap((name) => name.match(ENTRY_FILE)?.[1] ?? []).reverse();
-}
+export const entryDates = async (store: Store, slug: string): Promise<string[]> => daysOfFiles(await store.list(journalDir(slug)));
 
 async function requireEntry(store: Store, slug: string, date: string): Promise<StoredEntry> {
   await getProject(store, slug);
@@ -108,6 +103,12 @@ async function requireEntry(store: Store, slug: string, date: string): Promise<S
 }
 
 export const getEntry = async (store: Store, slug: string, date: string): Promise<JournalEntry> => (await requireEntry(store, slug, date)).entry;
+
+/** The day's entry, or null when nothing was written that day. */
+export async function findEntry(store: Store, slug: string, date: string): Promise<JournalEntry | null> {
+  await getProject(store, slug);
+  return (await readEntry(store, slug, date))?.entry ?? null;
+}
 
 /** The newest entry, or the newest before a given day. */
 export async function latestEntry(store: Store, slug: string, before?: string): Promise<JournalEntry | null> {

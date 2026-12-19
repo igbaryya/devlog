@@ -1,8 +1,8 @@
 import { satisfactionSchema, type SaveCheckInInput } from '../schemas/checkIns';
 import { parseDocument, renderDocument, type Metadata } from '../storage/frontmatter';
-import { checkInFile } from '../storage/paths';
+import { checkInDir, checkInFile } from '../storage/paths';
 import type { Store } from '../storage/store';
-import { daysAgo, localDate, longDate } from '../utils/dates';
+import { daysAgo, daysOfFiles, localDate, longDate } from '../utils/dates';
 import { sectionBody } from './journalText';
 import { getProject } from './projects';
 
@@ -68,6 +68,9 @@ export async function saveCheckIn(store: Store, slug: string, date: string, inpu
     return (await readCheckIn(store, slug, date))!.checkIn;
   });
 }
+
+/** The days with a check-in, newest first. */
+export const checkInDates = async (store: Store, slug: string): Promise<string[]> => daysOfFiles(await store.list(checkInDir(slug)));
 
 /** The last `days` days up to today, oldest first, each with its check-in, or null when there is none. */
 export async function recentCheckIns(store: Store, slug: string, days: number, now = new Date()): Promise<{ date: string; checkIn: CheckIn | null }[]> {

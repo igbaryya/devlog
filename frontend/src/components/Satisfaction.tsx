@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Annoyed, Frown, Laugh, Meh, Smile, type LucideIcon } from 'lucide-react';
 import type { Overview } from '@/lib/api';
 import { averageSatisfaction, SATISFACTION, satisfactionOf } from '@/lib/checkIn';
@@ -34,15 +35,35 @@ export function SatisfactionPicker({ value, onChange }: { value: number | null; 
   );
 }
 
-/** How the last days felt, one cell a day: warm for a rough one, cool for a good one, an outline where nothing was said. */
-export function SatisfactionStrip({ days }: { days: Overview['lastDays'] }) {
+type StripProps = {
+  days: Overview['lastDays'];
+  /** The day the overview shows, outlined. */
+  selected: string;
+  /** Where a day leads. */
+  pathOf: (day: string) => string;
+};
+
+/** How the last days felt, one cell a day: warm for a rough one, cool for a good one, an outline where nothing was said. Each opens its day. */
+export function SatisfactionStrip({ days, selected, pathOf }: StripProps) {
   const rated = days.filter(({ satisfaction }) => satisfaction).length;
   return (
     <div>
       <ol className="flex gap-0.5">
         {days.map(({ date, satisfaction }) => {
           const name = `${formatFullDay(date)}: ${satisfactionOf(satisfaction)?.label ?? 'not rated'}`;
-          return <li key={date} title={name} aria-label={name} className={`h-8 flex-1 rounded-sm transition-colors ${satisfaction ? COLORS[satisfaction] : 'border border-dashed border-input'}`} />;
+          return (
+            <li key={date} className="flex-1">
+              <Link
+                to={pathOf(date)}
+                title={name}
+                aria-label={name}
+                aria-current={date === selected ? 'date' : undefined}
+                className={`block h-8 rounded-sm outline-offset-2 transition-colors hover:outline-2 hover:outline-primary/40 aria-[current=date]:outline-2 aria-[current=date]:outline-primary ${
+                  satisfaction ? COLORS[satisfaction] : 'border border-dashed border-input'
+                }`}
+              />
+            </li>
+          );
         })}
       </ol>
       <div aria-hidden className="mt-1.5 flex justify-between text-xs text-muted-foreground">

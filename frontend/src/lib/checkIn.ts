@@ -44,6 +44,12 @@ export const SATISFACTION = [
 
 export const satisfactionOf = (value: number | null) => SATISFACTION.find((step) => step.value === value) ?? null;
 
+/** What a day gone by is called: how the developer said it went, or that they didn't. */
+export function pastDayTitle(checkIn: CheckIn | null): string {
+  if (lookedBack(checkIn)) return satisfactionOf(checkIn!.satisfaction)?.day ?? 'How the day went';
+  return checkIn?.plan ? 'The day wasn’t closed' : 'No check-in that day';
+}
+
 /** The rating nearest to the average of the days that have one, or null when none has. */
 export function averageSatisfaction(days: Overview['lastDays']) {
   const rated = days.flatMap(({ satisfaction }) => satisfaction ?? []);

@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Bug, CheckIn, Question, Task } from '@/lib/api';
 import { filterBugs, groupBugs, isBroken, NO_BUG_FILTER } from '@/lib/bugs';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
-import { askedNow, averageSatisfaction, partOfDay } from '@/lib/checkIn';
+import { askedNow, averageSatisfaction, partOfDay, pastDayTitle } from '@/lib/checkIn';
 import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
 import { byDay, countChanges, findChanges } from '@/lib/changelog';
 import { byRepo, describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
+import { shiftDay } from '@/lib/time';
 import { answeredBy, chosenOption, nextWaiting, startAt, waitingLabel, withAnswer } from '@/lib/questions';
 import {
   actorLabel, filterTasks, groupNames, groupTasks, moveTask, nextSort, NO_FILTER, percent, progressOf, sortTasks, statusCounts, tasksIn, type SortColumn,
@@ -191,6 +192,13 @@ describe('check-in', () => {
     expect([4, 5, 12, 17, 22].map(partOfDay)).toEqual(['night', 'morning', 'afternoon', 'evening', 'night']);
   });
 
+  it('names a day gone by by how it went, or by what is missing', () => {
+    expect(pastDayTitle(checkIn({ plan: 'Ship it.', satisfaction: 4 }))).toBe('A good day');
+    expect(pastDayTitle(checkIn({ reflection: 'Shipped.' }))).toBe('How the day went');
+    expect(pastDayTitle(checkIn({ plan: 'Ship it.' }))).toBe('The day wasn’t closed');
+    expect(pastDayTitle(null)).toBe('No check-in that day');
+  });
+
   it('averages only the days that were rated', () => {
     const days = [5, null, 4, 4].map((satisfaction, i) => ({ date: `2026-12-0${i + 1}`, satisfaction }));
     expect(averageSatisfaction(days)?.label).toBe('Good');
@@ -208,6 +216,10 @@ describe('calendar', () => {
 
   it('steps across a year', () => {
     expect([shiftMonth('2026-12', 1), shiftMonth('2026-01', -1)]).toEqual(['2027-01', '2025-12']);
+  });
+
+  it('moves a day across months and years', () => {
+    expect([shiftDay('2026-12-31', 1), shiftDay('2026-03-01', -1), shiftDay('2026-12-19', 0)]).toEqual(['2027-01-01', '2026-02-28', '2026-12-19']);
   });
 });
 

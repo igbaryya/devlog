@@ -181,6 +181,15 @@ export type Overview = {
   counts: Record<TaskStatus, number>;
 };
 
+/** A day gone by, as the overview shows it when one is picked. */
+export type Day = {
+  date: string;
+  checkIn: CheckIn | null;
+  /** Finished that day, latest first. */
+  done: Task[];
+  entry: JournalEntry | null;
+};
+
 export type SearchKind = 'journal' | 'task' | 'bug';
 
 /** A piece of a passage; `hit` is what the search found. */
@@ -257,6 +266,9 @@ export const api = {
     remove: (slug: string) => request<{ movedTo: string }>(`/projects/${slug}`, { method: 'DELETE' }),
     overview: (slug: string) => request<Overview>(`/projects/${slug}/overview`),
     activity: (slug: string) => request<Activity[]>(`/projects/${slug}/activity`),
+    /** The days with a journal entry or a check-in, newest first. */
+    days: (slug: string) => request<string[]>(`/projects/${slug}/days`),
+    day: (slug: string, date: string) => request<Day>(`/projects/${slug}/days/${date}`),
   },
   journal: {
     list: (slug: string) => request<JournalSummary[]>(`/projects/${slug}/journal`),

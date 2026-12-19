@@ -8,7 +8,7 @@ import { TaskLinks } from '@/components/TaskLinks';
 import { useHidden } from '@/hooks/useHidden';
 import { useSubmit } from '@/hooks/useSubmit';
 import { api, type CheckIn, type Task } from '@/lib/api';
-import { askedNow, lookedBack, satisfactionOf, type Question } from '@/lib/checkIn';
+import { askedNow, lookedBack, pastDayTitle, satisfactionOf, type Question } from '@/lib/checkIn';
 import { iconButtonClass, writingClass } from '@/lib/formClasses';
 import { today } from '@/lib/time';
 
@@ -104,16 +104,10 @@ function ReflectionForm({ doneToday, ...form }: FormProps & { doneToday: Task[] 
   const [satisfaction, setSatisfaction] = useState(form.checkIn?.satisfaction ?? null);
   const [reflection, setReflection] = useState(form.checkIn?.reflection ?? '');
   const { saving, error, submit } = useSubmit(() => api.checkIns.save(form.slug, date, { reflection, satisfaction }), form.onSaved);
-  const plan = form.checkIn?.plan;
 
   return (
     <CheckInForm {...form} title="How was your dev day?" submitLabel="Close the day" saving={saving} error={error} onSubmit={submit}>
-      <div className={`grid gap-3 ${plan ? 'md:grid-cols-2' : ''}`}>
-        {plan && <Inset title="The plan was"><Markdown variant="quote">{plan}</Markdown></Inset>}
-        <Inset title={doneToday.length ? `Done today: ${doneToday.length}` : 'Done today'}>
-          <TaskLinks slug={form.slug} tasks={doneToday} empty="No task was marked done. Some days go into the hard parts." />
-        </Inset>
-      </div>
+      <PlanBesideDone slug={form.slug} plan={form.checkIn?.plan ?? null} doneLabel="Done today" done={doneToday} />
       <SatisfactionPicker value={satisfaction} onChange={setSatisfaction} />
       <textarea
         autoFocus={form.editing}
@@ -181,6 +175,30 @@ function DayLookedBack({ checkIn, onEdit }: { checkIn: CheckIn; onEdit: () => vo
         </div>
       )}
     </CheckInPane>
+  );
+}
+
+/** A day gone by, in the developer's own words: how it went, beside its plan and what got done. It can't be changed from here. */
+export function PastCheckIn({ slug, checkIn, done }: { slug: string; checkIn: CheckIn | null; done: Task[] }) {
+  const reflection = checkIn?.reflection;
+  return (
+    <CheckInPane title={pastDayTitle(checkIn)} face={checkIn?.satisfaction}>
+      <div className="space-y-6">
+        {reflection && <GhostScroll height="max-h-96"><Markdown variant="page">{reflection}</Markdown></GhostScroll>}
+        <PlanBesideDone slug={slug} plan={checkIn?.plan ?? null} doneLabel="Done that day" done={done} />
+      </div>
+    </CheckInPane>
+  );
+}
+
+function PlanBesideDone({ slug, plan, doneLabel, done }: { slug: string; plan: string | null; doneLabel: string; done: Task[] }) {
+  return (
+    <div className={`grid gap-3 ${plan ? 'md:grid-cols-2' : ''}`}>
+      {plan && <Inset title="The plan was"><Markdown variant="quote">{plan}</Markdown></Inset>}
+      <Inset title={done.length ? `${doneLabel}: ${done.length}` : doneLabel}>
+        <TaskLinks slug={slug} tasks={done} empty="No task was marked done. Some days go into the hard parts." />
+      </Inset>
+    </div>
   );
 }
 

@@ -14,6 +14,14 @@ export const longDate = (date: string): string => LONG_DATE.format(new Date(`${d
 /** Midnight on this machine, at the start of the day `at` is in. */
 export const startOfDay = (at: Date = new Date()): Date => new Date(at.getFullYear(), at.getMonth(), at.getDate());
 
+/** Midnight on this machine, at the start of a calendar day given as YYYY-MM-DD. */
+export const startOfDate = (date: string): Date => new Date(`${date}T00:00:00`);
+
+const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.md$/;
+
+/** The days in a folder of files named after one, like 2026-12-14.md, newest first. `names` is sorted, as Store.list gives it. */
+export const daysOfFiles = (names: string[]): string[] => names.flatMap((name) => name.match(DAY_FILE)?.[1] ?? []).reverse();
+
 export function daysAgo(days: number, from: Date = new Date()): Date {
   const at = new Date(from);
   at.setDate(at.getDate() - days);

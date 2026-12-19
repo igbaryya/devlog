@@ -1,9 +1,9 @@
 import { TASK_STATUSES, type TaskStatus } from '../schemas/tasks';
 import type { Store } from '../storage/store';
-import { startOfDay } from '../utils/dates';
+import { daysAgo, startOfDate, startOfDay } from '../utils/dates';
 import { listBugs, type BugView } from './bugs';
-import { recentCheckIns, type CheckIn } from './checkIns';
-import { readEntries, type JournalEntry } from './journal';
+import { checkInDates, getCheckIn, recentCheckIns, type CheckIn } from './checkIns';
+import { entryDates, findEntry, readEntries, type JournalEntry } from './journal';
 import { currentMemory, type Memory } from './memories';
 import { getProject, type Project } from './projects';
 import type { Question } from './recordsText';
@@ -81,6 +81,34 @@ const waitingOn = (on: Need['on']) => ({ id, title, questions }: Asking): Need[]
   questions.filter((question) => !question.answer).map((question) => ({ kind: 'question', on, id, title, question: { id: question.id, text: question.text } }));
 
 const toCheck = (kind: Need['kind'], on: Need['on']) => ({ id, title }: Asking): Need => ({ kind, on, id, title, question: null });
+
+/** A day gone by, as the overview shows it when one is picked. */
+export interface Day {
+  date: string;
+  /** The developer's plan for it and how it went. Null when they didn't check in. */
+  checkIn: CheckIn | null;
+  /** Finished that day, latest first. */
+  done: TaskView[];
+  entry: JournalEntry | null;
+}
+
+export async function getDay(store: Store, slug: string, date: string): Promise<Day> {
+  const [checkIn, entry, tasks] = await Promise.all([getCheckIn(store, slug, date), findEntry(store, slug, date), listTasks(store, slug)]);
+  return { date, checkIn, entry, done: doneOn(tasks, date) };
+}
+
+/** Finished between the day's midnight and the next, on this machine's clock. */
+function doneOn(tasks: TaskView[], date: string): TaskView[] {
+  const end = daysAgo(-1, startOfDate(date)).toISOString();
+  return recentlyDone(tasks, startOfDate(date).toISOString()).filter((task) => task.completed! < end);
+}
+
+/** The days there is something to look back on, a journal entry or a check-in, newest first. */
+export async function writtenDays(store: Store, slug: string): Promise<string[]> {
+  await getProject(store, slug);
+  const [entries, checkIns] = await Promise.all([entryDates(store, slug), checkInDates(store, slug)]);
+  return [...new Set([...entries, ...checkIns])].sort().reverse();
+}
 
 export const recentlyDone = (tasks: TaskView[], since = ''): TaskView[] =>
   tasks

@@ -215,6 +215,9 @@ The overview greets you, shows the time, and asks one question at a time. Your a
 - Once answered, the overview shows the answer, and the pen changes it. **Done for today?** under the plan looks back early.
 - **×** puts a question off for that day, in this browser.
 - **How the days felt** shows the ratings of the last two weeks, once there is one.
+- **An earlier day**: the arrows and the calendar above the check-in, or a day in **How the days felt**, show that day in its
+  place: how it went, the plan beside what got done, and its journal entry. The calendar marks the days with an entry or a
+  check-in. An earlier day can be read here, not changed, and the address keeps it (`?day=2026-12-15`).
 
 The hours are at the top of `frontend/src/lib/checkIn.ts`.
 

@@ -20,6 +20,13 @@ export function toDay(date: Date): string {
 
 export const today = () => toDay(new Date());
 
+/** The day `by` days after `day`, or before it when `by` is negative. */
+export function shiftDay(day: string, by: number): string {
+  const date = fromDay(day);
+  date.setDate(date.getDate() + by);
+  return toDay(date);
+}
+
 const thisYear = (day: string) => day.slice(0, 4) === today().slice(0, 4);
 
 /** "Dec 14", with the year when it isn't this one. */
@@ -49,9 +56,7 @@ export function clockTime(at: number): { time: string; period: string | null } {
 
 /** "Today", "Yesterday", or the weekday. */
 export function dayName(day: string): string {
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
   if (day === today()) return 'Today';
-  if (day === toDay(yesterday)) return 'Yesterday';
+  if (day === shiftDay(today(), -1)) return 'Yesterday';
   return fromDay(day).toLocaleDateString('en-US', { weekday: 'long' });
 }
