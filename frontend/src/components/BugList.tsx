@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { BugStatusIcon } from '@/components/BugIcons';
 import { BugStatusMenu, SeverityMenu } from '@/components/BugMenus';
 import { FoldButton } from '@/components/FoldButton';
+import { WaitingQuestions } from '@/components/QuestionList';
 import { useFlip } from '@/hooks/useFlip';
 import type { BugActions } from '@/hooks/useBugs';
 import type { Bug, BugStatus } from '@/lib/api';
@@ -58,6 +59,7 @@ function BugRow({ bug, actions, open, onOpen }: { bug: Bug; actions: BugActions;
       <span className="truncate font-mono text-xs text-muted-foreground" title={bug.id}>{bug.id}</span>
       <button type="button" onClick={onOpen} className="flex min-w-0 items-center gap-3 py-1.5 text-left text-sm">
         <span className={`truncate ${isClosed(bug.status) ? 'text-muted-foreground' : ''}`}>{bug.title}</span>
+        <WaitingQuestions questions={bug.questions} />
         {bug.task && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground" title={`Part of ${bug.task}`}>{bug.task}</span>}
       </button>
       <SeverityMenu severity={bug.severity} onChange={(severity) => actions.update(bug.id, { severity })} />

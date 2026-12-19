@@ -1,30 +1,34 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z, ZodError } from 'zod';
-import { bugChangelogEntryIdSchema, bugIdSchema, createBugSchema, listBugsSchema, updateBugSchema } from '../schemas/bugs';
+import { bugChangelogEntryIdSchema, bugIdSchema, bugQuestionIdSchema, createBugSchema, listBugsSchema, updateBugSchema } from '../schemas/bugs';
 import { agentJournalSchema, dateSchema } from '../schemas/journal';
 import { agentNamesSchema, slugSchema } from '../schemas/projects';
-import { createChangelogEntrySchema, updateChangelogEntrySchema } from '../schemas/records';
+import { askQuestionSchema, createChangelogEntrySchema, updateChangelogEntrySchema, updateQuestionSchema } from '../schemas/records';
 import { searchSchema } from '../schemas/search';
 import {
   changelogEntryIdSchema,
   createSubtaskSchema,
   createTaskSchema,
   listTasksSchema,
+  questionIdSchema,
   subtaskIdSchema,
   taskIdSchema,
   updateSubtaskSchema,
   updateTaskSchema,
 } from '../schemas/tasks';
 import {
+  askBugQuestion,
   createBug,
   createBugChangelogEntry,
   deleteBug,
   deleteBugChangelogEntry,
+  deleteBugQuestion,
   getBug,
   listBugs,
   toBugSummary,
   updateBug,
   updateBugChangelogEntry,
+  updateBugQuestion,
   type BugView,
 } from '../services/bugs';
 import { getContext } from '../services/context';
@@ -32,16 +36,19 @@ import { getEntryForAgent, writeEntryAsAgent } from '../services/journal';
 import { listProjects, matchProject } from '../services/projects';
 import { search, type SearchResult, type SearchResults } from '../services/search';
 import {
+  askQuestion,
   createChangelogEntry,
   createSubtask,
   createTask,
   deleteChangelogEntry,
+  deleteQuestion,
   deleteSubtask,
   deleteTask,
   getTask,
   listTasks,
   toSummary,
   updateChangelogEntry,
+  updateQuestion,
   updateSubtask,
   updateTask,
   type TaskView,
@@ -70,6 +77,9 @@ const bugShape = { project, id: bugIdSchema };
 /** A changelog belongs to a task, or to a bug: one of the two IDs. */
 const changelogOwner = { taskId: taskIdSchema.optional().describe('The task it was changed for'), bugId: bugIdSchema.optional().describe('Or the bug it fixed') };
 const changelogShape = { project, ...changelogOwner, id: z.string().describe('Changelog entry ID, e.g. DEV-001_c1 or bug_devlog-1_c1') };
+/** A question is asked on a task, or on a bug: one of the two IDs. */
+const questionOwner = { taskId: taskIdSchema.optional().describe('The task the question holds up'), bugId: bugIdSchema.optional().describe('Or the bug') };
+const questionShape = { project, ...questionOwner, id: z.string().describe('Question ID, e.g. DEV-001_q1 or bug_devlog-1_q1') };
 
 function ok(data: Record<string, unknown>): ToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data };
@@ -101,6 +111,7 @@ export function buildMcpServer(store: Store, agent: string | null): McpServer {
   registerSubtaskTools(server, store, agent);
   registerBugTools(server, store, agent);
   registerChangelogTools(server, store, agent);
+  registerQuestionTools(server, store, agent);
   return server;
 }
 
@@ -121,7 +132,7 @@ function registerReadTools(server: McpServer, store: Store) {
     'get_context',
     {
       description:
-        "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, tasks finished in the last week, and open bugs (fixed ones wait for the developer's check). `summariesWanted` lists the days the developer flagged as too long: read each with get_journal and send its summary with write_journal. `checkIn` is the developer's own plan for today and, by the evening, how they felt it went (satisfaction 1 to 5): let it tell you what the day was for, but it is theirs, so don't copy it into the journal or count a plan as done.",
+        "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, tasks finished in the last week, and open bugs (fixed ones wait for the developer's check), each with its questions: act on the answers, and don't ask again what still waits. `summariesWanted` lists the days the developer flagged as too long: read each with get_journal and send its summary with write_journal. `checkIn` is the developer's own plan for today and, by the evening, how they felt it went (satisfaction 1 to 5): let it tell you what the day was for, but it is theirs, so don't copy it into the journal or count a plan as done.",
       inputSchema: { project },
     },
     tool(async ({ project: slug }: InProject) => ({ ...(await getContext(store, slug)) }))
@@ -180,7 +191,7 @@ function registerTaskTools(server: McpServer, store: Store, agent: string | null
 
   server.registerTool(
     'get_task',
-    { description: 'One task with its description, subtasks, changelog, revision and history.', inputSchema: taskShape },
+    { description: 'One task with its description, questions, subtasks, changelog, revision and history.', inputSchema: taskShape },
     tool(async ({ project: slug, id }: InProject & { id: string }) => ({ task: await getTask(store, slug, id) }))
   );
 
@@ -249,7 +260,7 @@ function registerBugTools(server: McpServer, store: Store, agent: string | null)
 
   server.registerTool(
     'get_bug',
-    { description: 'One bug with its description, changelog, revision and history.', inputSchema: bugShape },
+    { description: 'One bug with its description, questions, changelog, revision and history.', inputSchema: bugShape },
     tool(async ({ project: slug, id }: InProject & { id: string }) => ({ bug: await getBug(store, slug, id) }))
   );
 
@@ -286,11 +297,13 @@ function registerBugTools(server: McpServer, store: Store, agent: string | null)
 
 type Owner = { taskId?: string; bugId?: string };
 
-/** Makes a change to the changelog of the task or of the bug, and answers with the one that changed. */
-async function onOwner({ taskId, bugId }: Owner, ofTask: (taskId: string) => Promise<TaskView>, ofBug: (bugId: string) => Promise<BugView>) {
-  if (!taskId === !bugId) throw badRequest('Send taskId or bugId: the task the change was for, or the bug it fixed');
+/** Makes a change to what the task or the bug holds, and answers with the one that changed. `which` says what the ID is of. */
+async function onOwner({ taskId, bugId }: Owner, which: string, ofTask: (taskId: string) => Promise<TaskView>, ofBug: (bugId: string) => Promise<BugView>) {
+  if (!taskId === !bugId) throw badRequest(`Send taskId or bugId: ${which}`);
   return taskId ? { task: await ofTask(taskId) } : { bug: await ofBug(bugId!) };
 }
+
+const CHANGE_OWNER = 'the task the change was for, or the bug it fixed';
 
 function registerChangelogTools(server: McpServer, store: Store, agent: string | null) {
   server.registerTool(
@@ -304,6 +317,7 @@ function registerChangelogTools(server: McpServer, store: Store, agent: string |
       const entry = createChangelogEntrySchema.parse(input);
       return onOwner(
         { taskId, bugId },
+        CHANGE_OWNER,
         (id) => createChangelogEntry(store, slug, id, entry, agentActor(agent)),
         (id) => createBugChangelogEntry(store, slug, id, entry, agentActor(agent))
       );
@@ -320,6 +334,7 @@ function registerChangelogTools(server: McpServer, store: Store, agent: string |
       const patch = updateChangelogEntrySchema.parse(input);
       return onOwner(
         { taskId, bugId },
+        CHANGE_OWNER,
         (owner) => updateChangelogEntry(store, slug, owner, changelogEntryIdSchema.parse(id), patch, agentActor(agent)),
         (owner) => updateBugChangelogEntry(store, slug, owner, bugChangelogEntryIdSchema.parse(id), patch, agentActor(agent))
       );
@@ -332,8 +347,62 @@ function registerChangelogTools(server: McpServer, store: Store, agent: string |
     tool(async ({ project: slug, taskId, bugId, id }: InProject & Owner & { id: string }) =>
       onOwner(
         { taskId, bugId },
+        CHANGE_OWNER,
         (owner) => deleteChangelogEntry(store, slug, owner, changelogEntryIdSchema.parse(id), agentActor(agent)),
         (owner) => deleteBugChangelogEntry(store, slug, owner, bugChangelogEntryIdSchema.parse(id), agentActor(agent))
+      )
+    )
+  );
+}
+
+const QUESTION_OWNER = 'the task or the bug the question is about';
+
+function registerQuestionTools(server: McpServer, store: Store, agent: string | null) {
+  server.registerTool(
+    'ask_question',
+    {
+      description:
+        "Ask the developer something only they can decide, on the task or bug it is about, instead of writing it into the description. Give the options you weighed, each a whole answer, and the one you would pick; none for an open question. They answer in the portal, and the answer shows on the task or bug, also in get_context. Answers with the whole task or bug.",
+      inputSchema: { project, ...questionOwner, ...askQuestionSchema.shape },
+    },
+    tool(async ({ project: slug, taskId, bugId, ...input }: InProject & Owner & Record<string, unknown>) => {
+      const question = askQuestionSchema.parse(input);
+      return onOwner(
+        { taskId, bugId },
+        QUESTION_OWNER,
+        (id) => askQuestion(store, slug, id, question, agentActor(agent)),
+        (id) => askBugQuestion(store, slug, id, question, agentActor(agent))
+      );
+    })
+  );
+
+  server.registerTool(
+    'update_question',
+    {
+      description:
+        'Reword a question nobody answered yet. Or, when the developer answered it to you in this session, pass the answer on in answer: the option they chose, and their words as they said them. An answer the developer gave in the portal stays as it is.',
+      inputSchema: { ...questionShape, ...updateQuestionSchema.shape },
+    },
+    tool(async ({ project: slug, taskId, bugId, id, ...input }: InProject & Owner & { id: string } & Record<string, unknown>) => {
+      const patch = updateQuestionSchema.parse(input);
+      return onOwner(
+        { taskId, bugId },
+        QUESTION_OWNER,
+        (owner) => updateQuestion(store, slug, owner, questionIdSchema.parse(id), patch, agentActor(agent)),
+        (owner) => updateBugQuestion(store, slug, owner, bugQuestionIdSchema.parse(id), patch, agentActor(agent))
+      );
+    })
+  );
+
+  server.registerTool(
+    'delete_question',
+    { description: 'Withdraw a question nobody needs to answer any more. An answered one stays: it is a decision now.', inputSchema: questionShape },
+    tool(async ({ project: slug, taskId, bugId, id }: InProject & Owner & { id: string }) =>
+      onOwner(
+        { taskId, bugId },
+        QUESTION_OWNER,
+        (owner) => deleteQuestion(store, slug, owner, questionIdSchema.parse(id), agentActor(agent)),
+        (owner) => deleteBugQuestion(store, slug, owner, bugQuestionIdSchema.parse(id), agentActor(agent))
       )
     )
   );

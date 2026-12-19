@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Folder, FolderOpen } from 'lucide-react';
 import { FoldButton } from '@/components/FoldButton';
 import { InlineName } from '@/components/InlineName';
+import { WaitingQuestions } from '@/components/QuestionList';
 import { QuickAdd } from '@/components/QuickAdd';
 import { SubtaskList } from '@/components/SubtaskList';
 import { PriorityMenu, StatusMenu } from '@/components/TaskMenus';
@@ -133,6 +134,7 @@ function TaskRow({ task, actions, open, onOpen }: { task: Task; actions: TaskAct
         <span className="font-mono text-xs text-muted-foreground">{task.id}</span>
         <button type="button" onClick={onOpen} className="flex min-w-0 items-center gap-3 py-1.5 text-left text-sm">
           <span className={`truncate ${task.status === 'done' ? 'text-muted-foreground' : ''}`}>{task.title}</span>
+          <WaitingQuestions questions={task.questions} />
           <SubtaskCount task={task} />
         </button>
         <PriorityMenu priority={task.priority} onChange={(priority) => actions.update(task.id, { priority })} />

@@ -1,9 +1,10 @@
 import { useApi } from '@/hooks/useApi';
 import { useListChanges } from '@/hooks/useListChanges';
 import { api, type ChangelogInput, type SubtaskPatch, type Task, type TaskInput, type TaskPatch } from '@/lib/api';
+import { withAnswer, type QuestionActions } from '@/lib/questions';
 import { groupNames, moveTask } from '@/lib/tasks';
 
-export type TaskActions = {
+export type TaskActions = QuestionActions & {
   create: (input: TaskInput) => Promise<boolean>;
   update: (id: string, patch: TaskPatch) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
@@ -49,6 +50,16 @@ export function useTasks(slug: string, version: number) {
       run(
         () => api.changelog.remove(slug, taskId, id),
         withTask(taskId, (task) => ({ ...task, changelog: task.changelog.filter((c) => c.id !== id) }))
+      ),
+    answerQuestion: (taskId, id, answer) =>
+      run(
+        () => api.questions.answer(slug, taskId, id, answer),
+        withTask(taskId, (task) => ({ ...task, questions: withAnswer(task.questions, id, answer) }))
+      ),
+    removeQuestion: (taskId, id) =>
+      run(
+        () => api.questions.remove(slug, taskId, id),
+        withTask(taskId, (task) => ({ ...task, questions: task.questions.filter((q) => q.id !== id) }))
       ),
   };
 

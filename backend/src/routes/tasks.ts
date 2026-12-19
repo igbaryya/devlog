@@ -1,11 +1,12 @@
 import { FastifyInstance } from 'fastify';
 import { projectParamsSchema } from '../schemas/projects';
-import { createChangelogEntrySchema, updateChangelogEntrySchema } from '../schemas/records';
+import { createChangelogEntrySchema, updateChangelogEntrySchema, updateQuestionSchema } from '../schemas/records';
 import {
   changelogParamsSchema,
   createSubtaskSchema,
   createTaskSchema,
   listTasksSchema,
+  questionParamsSchema,
   renameGroupSchema,
   subtaskParamsSchema,
   taskParamsSchema,
@@ -17,12 +18,14 @@ import {
   createSubtask,
   createTask,
   deleteChangelogEntry,
+  deleteQuestion,
   deleteSubtask,
   deleteTask,
   getTask,
   listTasks,
   renameGroup,
   updateChangelogEntry,
+  updateQuestion,
   updateSubtask,
   updateTask,
 } from '../services/tasks';
@@ -90,5 +93,16 @@ export async function tasksRoutes(fastify: FastifyInstance) {
   fastify.delete('/projects/:slug/tasks/:id/changelog/:entryId', async (request) => {
     const { slug, id, entryId } = changelogParamsSchema.parse(request.params);
     return deleteChangelogEntry(fastify.store, slug, id, entryId, uiActor);
+  });
+
+  // Agents ask over MCP; here the developer answers, or deletes a question.
+  fastify.patch('/projects/:slug/tasks/:id/questions/:questionId', async (request) => {
+    const { slug, id, questionId } = questionParamsSchema.parse(request.params);
+    return updateQuestion(fastify.store, slug, id, questionId, updateQuestionSchema.parse(request.body), uiActor);
+  });
+
+  fastify.delete('/projects/:slug/tasks/:id/questions/:questionId', async (request) => {
+    const { slug, id, questionId } = questionParamsSchema.parse(request.params);
+    return deleteQuestion(fastify.store, slug, id, questionId, uiActor);
   });
 }

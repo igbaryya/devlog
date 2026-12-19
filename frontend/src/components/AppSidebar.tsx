@@ -22,10 +22,12 @@ import { Modal } from '@/components/Modal';
 import { ProjectForm } from '@/components/ProjectForm';
 import { ProjectList } from '@/components/ProjectList';
 import { ProjectSwitcher } from '@/components/ProjectSwitcher';
+import { WaitingQuestions } from '@/components/QuestionList';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { useApi } from '@/hooks/useApi';
-import { api, type Project } from '@/lib/api';
+import { api, type Project, type Question } from '@/lib/api';
 import { isBroken } from '@/lib/bugs';
+import { waitingQuestions } from '@/lib/questions';
 
 const NAV = [
   { section: '', label: 'Overview', icon: Home },
@@ -79,8 +81,8 @@ export function AppSidebar({ project, projects, version, onProjectCreated }: Pro
                       <Icon strokeWidth={1.75} />
                       <span>{label}</span>
                     </SidebarMenuButton>
-                    {to === 'tasks' && <ActiveCount key={project.slug} slug={project.slug} version={version} />}
-                    {to === 'bugs' && <BrokenCount key={project.slug} slug={project.slug} version={version} />}
+                    {to === 'tasks' && <TasksBadge key={project.slug} slug={project.slug} version={version} />}
+                    {to === 'bugs' && <BugsBadge key={project.slug} slug={project.slug} version={version} />}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
@@ -126,17 +128,26 @@ function SettingsButton({ slug, open }: { slug: string; open: boolean }) {
   );
 }
 
-/** How many tasks are started or stuck, which moves while an agent works. */
-function ActiveCount({ slug, version }: { slug: string; version: number }) {
-  const { data } = useApi(() => api.projects.overview(slug), `active:${version}`);
-  if (!data?.active.length) return null;
-  return <SidebarMenuBadge title="In progress, in review or blocked">{data.active.length}</SidebarMenuBadge>;
+/** How many tasks are started or stuck, which moves while an agent works, and the questions on tasks that wait for the developer. */
+function TasksBadge({ slug, version }: { slug: string; version: number }) {
+  const { data: overview } = useApi(() => api.projects.overview(slug), `active:${version}`);
+  const { data: tasks } = useApi(() => api.tasks.list(slug), `asked:${version}`);
+  return <NavBadge count={overview?.active.length ?? 0} title="In progress, in review or blocked" questions={tasks?.flatMap((task) => task.questions) ?? []} />;
 }
 
-/** How many bugs are still broken: reported, or being fixed. */
-function BrokenCount({ slug, version }: { slug: string; version: number }) {
+/** How many bugs are still broken: reported, or being fixed; and the questions on bugs that wait for the developer. */
+function BugsBadge({ slug, version }: { slug: string; version: number }) {
   const { data } = useApi(() => api.bugs.list(slug), `broken:${version}`);
-  const broken = data?.filter(isBroken).length;
-  if (!broken) return null;
-  return <SidebarMenuBadge title="Open or being fixed">{broken}</SidebarMenuBadge>;
+  return <NavBadge count={data?.filter(isBroken).length ?? 0} title="Open or being fixed" questions={data?.flatMap((bug) => bug.questions) ?? []} />;
+}
+
+/** The count beside a page in the sidebar, with the questions there that wait for an answer before it. Nothing while both are none. */
+function NavBadge({ count, title, questions }: { count: number; title: string; questions: Question[] }) {
+  if (!count && !waitingQuestions(questions).length) return null;
+  return (
+    <SidebarMenuBadge className="gap-2">
+      <WaitingQuestions questions={questions} />
+      {count > 0 && <span title={title}>{count}</span>}
+    </SidebarMenuBadge>
+  );
 }

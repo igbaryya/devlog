@@ -97,18 +97,19 @@ function entryPassages({ date, content }: JournalEntry): Passage[] {
   return placedPassages(content).map((passage) => toPassage(document, passage));
 }
 
-function taskPassages({ id, title, status, priority, created, updated, description, subtasks, changelog }: TaskView): Passage[] {
+function taskPassages({ id, title, status, priority, created, updated, description, questions, subtasks, changelog }: TaskView): Passage[] {
   const document: SearchDocument = { kind: 'task', id, date: lastChanged(created, updated), task: { title, status, priority }, bug: null };
   return [
     ...openingPassages(document, title, description),
+    ...questionPassages(document, questions),
     ...subtasks.map((subtask) => toPassage(document, { section: 'Subtasks', text: subtask.title })),
     ...changelogPassages(document, changelog),
   ];
 }
 
-function bugPassages({ id, title, status, severity, created, updated, description, changelog }: BugView): Passage[] {
+function bugPassages({ id, title, status, severity, created, updated, description, questions, changelog }: BugView): Passage[] {
   const document: SearchDocument = { kind: 'bug', id, date: lastChanged(created, updated), task: null, bug: { title, status, severity } };
-  return [...openingPassages(document, title, description), ...changelogPassages(document, changelog)];
+  return [...openingPassages(document, title, description), ...questionPassages(document, questions), ...changelogPassages(document, changelog)];
 }
 
 const lastChanged = (created: string, updated: string | null) => (updated ? localDate(new Date(updated)) : created);
@@ -118,6 +119,13 @@ const openingPassages = (document: SearchDocument, title: string, description: s
   { ...toPassage(document, { section: null, text: title }), lead: title },
   ...placedPassages(description).map((passage) => toPassage(document, passage)),
 ];
+
+/** What was asked with the options, or once answered with the answer alone: an option nobody chose would find a decision that went the other way. */
+const questionPassages = (document: SearchDocument, questions: TaskView['questions']): Passage[] =>
+  questions.map(({ text, options, answer }) => {
+    const said = answer ? [answer.choice && options[answer.choice - 1], answer.text] : options;
+    return toPassage(document, { section: 'Questions', text: [text, ...said].filter(Boolean).join(' ') });
+  });
 
 /** With their commits, so that a hash leads to what it was for. */
 const changelogPassages = (document: SearchDocument, changelog: TaskView['changelog']): Passage[] =>

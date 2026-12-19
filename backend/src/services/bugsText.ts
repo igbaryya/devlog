@@ -1,8 +1,10 @@
 import { BUG_SEVERITIES, BUG_STATUSES, type BugSeverity, type BugStatus } from '../schemas/bugs';
 import type { Metadata } from '../storage/frontmatter';
-import { countOf, descriptionOf, nextAfter, oneOf, parseBlocks, renderChangelog, renderFile, renderRecord, takeChangelog, type ChangelogEntry } from './recordsText';
+import {
+  countOf, descriptionOf, nextAfter, oneOf, parseBlocks, renderChangelog, renderFile, renderQuestions, renderRecord, takeChangelog, takeQuestions, type ChangelogEntry, type Question,
+} from './recordsText';
 
-/** bugs.md as text, in the format recordsText describes: the oldest bug first, each with its description and changelog. Pure functions only. */
+/** bugs.md as text, in the format recordsText describes: the oldest bug first, each with its description, questions and changelog. Pure functions only. */
 
 export interface Bug {
   id: string;
@@ -16,9 +18,13 @@ export interface Bug {
   updated: string | null;
   /** When it was fixed or set to stay as it is. Null while that still has to happen. */
   resolved: string | null;
+  /** In the order they were asked. */
+  questions: Question[];
+  /** The number the next question gets; it only grows, so a deleted question's ID is never handed out again. */
+  nextQuestion: number;
   /** Oldest first: the fix, with the commits it is in. */
   changelog: ChangelogEntry[];
-  /** The number the next changelog entry gets; it only grows, so a deleted entry's ID is never handed out again. */
+  /** The number the next changelog entry gets; it only grows as well. */
   nextChange: number;
   /** Frontmatter fields DevLog doesn't know, kept as they are. */
   extra: Metadata;
@@ -39,20 +45,23 @@ export function parseBugs(text: string, file: string): BugFile {
 }
 
 function toBug(data: Metadata, body: string, file: string): Bug {
-  const { id, title, status, severity, task, created, updated, resolved, next_change, ...extra } = data;
+  const { id, title, status, severity, task, created, updated, resolved, next_question, next_change, ...extra } = data;
   const bugId = String(id);
   const log = takeChangelog(body.split('\n'), bugId, next_change);
+  const asked = takeQuestions(log.before, bugId, next_question);
 
   return {
     id: bugId,
     title: String(title ?? bugId),
-    description: descriptionOf(log.before),
+    description: descriptionOf(asked.before),
     status: oneOf(BUG_STATUSES, status ?? 'open', `${bugId} has the status`, file),
     severity: oneOf(BUG_SEVERITIES, severity ?? 'medium', `${bugId} has the severity`, file),
     task: task ? String(task) : null,
     created: String(created ?? ''),
     updated: updated ? String(updated) : null,
     resolved: resolved ? String(resolved) : null,
+    questions: asked.questions,
+    nextQuestion: asked.nextQuestion,
     changelog: log.changelog,
     nextChange: log.nextChange,
     extra,
@@ -64,7 +73,7 @@ export function renderBugs(project: string, { next, bugs }: BugFile): string {
 }
 
 function renderBug(bug: Bug): string {
-  const { id, title, status, severity, task, created, updated, resolved, nextChange, extra } = bug;
-  const metadata = { id, title, status, severity, task, created, updated, resolved, next_change: countOf(nextChange), ...extra };
-  return renderRecord(metadata, bug, [renderChangelog(bug)]);
+  const { id, title, status, severity, task, created, updated, resolved, nextQuestion, nextChange, extra } = bug;
+  const metadata = { id, title, status, severity, task, created, updated, resolved, next_question: countOf(nextQuestion), next_change: countOf(nextChange), ...extra };
+  return renderRecord(metadata, bug, [renderQuestions(bug), renderChangelog(bug)]);
 }

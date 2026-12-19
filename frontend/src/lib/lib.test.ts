@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Bug, CheckIn, Task } from '@/lib/api';
+import type { Bug, CheckIn, Question, Task } from '@/lib/api';
 import { filterBugs, groupBugs, isBroken, NO_BUG_FILTER } from '@/lib/bugs';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
 import { askedNow, averageSatisfaction, partOfDay } from '@/lib/checkIn';
@@ -8,12 +8,13 @@ import { byDay, countChanges, findChanges } from '@/lib/changelog';
 import { byRepo, describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
+import { answeredBy, chosenOption, waitingFirst, waitingLabel, withAnswer } from '@/lib/questions';
 import {
   actorLabel, filterTasks, groupNames, groupTasks, moveTask, nextSort, NO_FILTER, percent, progressOf, sortTasks, statusCounts, tasksIn, type SortColumn,
 } from '@/lib/tasks';
 
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
-  id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', group: 'Untitled', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], changelog: [], revision: '', ...fields,
+  id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', group: 'Untitled', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], questions: [], changelog: [], revision: '', ...fields,
 });
 
 describe('tasks', () => {
@@ -239,7 +240,7 @@ describe('marbling', () => {
 });
 
 const bug = (number: number, fields: Partial<Bug> = {}): Bug => ({
-  id: `bug_devlog-${number}`, title: `Bug ${number}`, description: '', status: 'open', severity: 'medium', task: null, created: '2026-12-19', updated: null, resolved: null, changelog: [], revision: '', ...fields,
+  id: `bug_devlog-${number}`, title: `Bug ${number}`, description: '', status: 'open', severity: 'medium', task: null, created: '2026-12-19', updated: null, resolved: null, questions: [], changelog: [], revision: '', ...fields,
 });
 
 describe('bugs', () => {
@@ -261,5 +262,34 @@ describe('bugs', () => {
 
   it('counts a bug as broken until its fix is in', () => {
     expect((['open', 'in-progress', 'fixed', 'verified', 'wont-fix'] as const).map((status) => isBroken(bug(1, { status })))).toEqual([true, true, false, false, false]);
+  });
+});
+
+const question = (number: number, fields: Partial<Question> = {}): Question => ({
+  id: `DEV-001_q${number}`, date: '2026-12-19', by: 'claude-code', text: `Question ${number}?`, options: ['Yes', 'No'], recommended: 1, answer: null, ...fields,
+});
+
+describe('questions', () => {
+  const answered = question(1, { answer: { choice: 2, text: '', date: '2026-12-19', by: 'you' } });
+
+  it('puts those waiting for an answer first, each part in the order asked', () => {
+    expect(waitingFirst([answered, question(2), question(3)]).map((q) => q.id)).toEqual(['DEV-001_q2', 'DEV-001_q3', 'DEV-001_q1']);
+    expect([waitingLabel(1), waitingLabel(2)]).toEqual(['1 question waits for you', '2 questions wait for you']);
+  });
+
+  it('names the option chosen, and none for one that is not there', () => {
+    expect(chosenOption(answered)).toBe('No');
+    expect(chosenOption(question(2, { answer: { choice: 3, text: 'Neither', date: null, by: 'you' } }))).toBeNull();
+  });
+
+  it('says who answered, also when an agent passed it on', () => {
+    expect(answeredBy({ choice: null, text: 'Yes', date: '2026-12-19', by: 'you' })).toBe('You, Dec 19');
+    expect(answeredBy({ choice: null, text: 'Yes', date: null, by: 'claude-code' })).toBe('You, via Claude Code');
+  });
+
+  it('shows an answer at once as the developer’s, and taking it back leaves the question open', () => {
+    const [shown] = withAnswer([question(1)], 'DEV-001_q1', { choice: 1, text: 'Sure' });
+    expect(shown.answer).toMatchObject({ choice: 1, text: 'Sure', by: 'you' });
+    expect(withAnswer([answered], 'DEV-001_q1', null)[0].answer).toBeNull();
   });
 });

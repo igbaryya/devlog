@@ -31,5 +31,43 @@ const changelogFields = {
 export const createChangelogEntrySchema = z.object({ ...changelogFields, commits: changelogFields.commits.default([]), date: changelogFields.date.optional() });
 export const updateChangelogEntrySchema = z.object(changelogFields).partial();
 
+/** Most questions are a choice between two; more than four is a decision to break up. */
+const MAX_OPTIONS = 4;
+const choiceNumber = z.number().int().min(1).max(MAX_OPTIONS);
+
+const questionFields = {
+  question: oneLine.max(500).describe('What only the developer can decide, as one question that makes sense without reading the code'),
+  options: z
+    .array(oneLine)
+    .max(MAX_OPTIONS)
+    .refine((options) => options.length !== 1, 'give two to four options, or none')
+    .describe('The answers you weighed, two to four, each a whole answer with what it means. None for an open question'),
+  recommended: choiceNumber.nullable().describe('The option you would pick, counted from 1'),
+};
+
+const pointsAtAnOption = ({ options, recommended }: { options?: string[]; recommended?: number | null }) => !recommended || recommended <= (options?.length ?? MAX_OPTIONS);
+
+export const askQuestionSchema = z
+  .object({ ...questionFields, options: questionFields.options.default([]), recommended: questionFields.recommended.default(null) })
+  .refine(pointsAtAnOption, { message: 'recommended has to be the number of one of the options', path: ['recommended'] });
+
+export const answerSchema = z
+  .object({
+    choice: choiceNumber.nullable().default(null).describe('The option the developer chose, counted from 1. Null when they answered in their own words alone'),
+    text: z.string().trim().max(5_000).default('').describe("The developer's words, as they said them"),
+  })
+  .refine(({ choice, text }) => choice !== null || text !== '', 'Choose an option or write the answer');
+
+export const updateQuestionSchema = z
+  .object({
+    ...questionFields,
+    answer: answerSchema.nullable().describe('The answer the developer gave, or null to take it back'),
+  })
+  .partial()
+  .refine(pointsAtAnOption, { message: 'recommended has to be the number of one of the options', path: ['recommended'] });
+
 export type CreateChangelogEntryInput = z.infer<typeof createChangelogEntrySchema>;
 export type UpdateChangelogEntryInput = z.infer<typeof updateChangelogEntrySchema>;
+export type AskQuestionInput = z.infer<typeof askQuestionSchema>;
+export type AnswerInput = z.infer<typeof answerSchema>;
+export type UpdateQuestionInput = z.infer<typeof updateQuestionSchema>;

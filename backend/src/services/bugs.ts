@@ -1,5 +1,5 @@
 import type { BugStatus, CreateBugInput, ListBugsInput, UpdateBugInput } from '../schemas/bugs';
-import type { CreateChangelogEntryInput, UpdateChangelogEntryInput } from '../schemas/records';
+import type { AskQuestionInput, CreateChangelogEntryInput, UpdateChangelogEntryInput, UpdateQuestionInput } from '../schemas/records';
 import { bugsFile } from '../storage/paths';
 import type { Store } from '../storage/store';
 import type { Actor } from '../utils/actor';
@@ -7,16 +7,17 @@ import { localDate } from '../utils/dates';
 import { badRequest, conflict, notFound } from '../utils/errors';
 import { BUG_HISTORY, readHistory } from './history';
 import {
-  addChange, assertFreshText, changeRecords, editChange, mentions, readRecords, removeChange, revisionOf, sameTitle, touch, withNote, type Change, type RecordFile,
+  addChange, addQuestion, assertFreshText, changeRecords, editChange, editQuestion, mentions, readRecords, removeChange, removeQuestion, revisionOf, sameTitle, touch, withNote,
+  type Change, type RecordFile,
 } from './records';
 import { bugId, parseBugs, renderBugs, type Bug, type BugFile } from './bugsText';
 import { listTasks } from './tasks';
 
 /** A bug as the portal and agents see it. `revision` covers the title and description, as it does for a task. */
-export type BugView = Omit<Bug, 'nextChange' | 'extra'> & { revision: string };
+export type BugView = Omit<Bug, 'nextQuestion' | 'nextChange' | 'extra'> & { revision: string };
 export type BugEvent = { at: string; bugId: string; actor: string; text: string };
 export type BugDetails = BugView & { history: BugEvent[] };
-/** A bug among others, as agents list them. They read the changelog on the bug itself. */
+/** A bug among others, as agents list them, with its questions. They read the changelog on the bug itself. */
 export type BugSummary = Omit<BugView, 'changelog'>;
 
 const STATUS_LABEL: Record<BugStatus, string> = {
@@ -40,7 +41,7 @@ const BUGS: RecordFile<BugFile> = { path: bugsFile, parse: parseBugs, render: re
 const changeBugs = <T>(store: Store, slug: string, actor: Actor, change: (file: BugFile) => Change<T>) => changeRecords(store, slug, actor, BUGS, change);
 
 function toView(bug: Bug): BugView {
-  const { nextChange: _nextChange, extra: _extra, ...fields } = bug;
+  const { nextQuestion: _nextQuestion, nextChange: _nextChange, extra: _extra, ...fields } = bug;
   return { ...fields, revision: revisionOf(bug) };
 }
 
@@ -68,16 +69,18 @@ export async function getBug(store: Store, slug: string, id: string): Promise<Bu
 }
 
 export async function createBug(store: Store, slug: string, input: CreateBugInput, actor: Actor): Promise<BugView> {
-  const { allowDuplicate, ...fields } = input;
+  const { questions, allowDuplicate, ...fields } = input;
   await assertTaskExists(store, slug, fields.task);
   return changeBugs(store, slug, actor, (file) => {
     if (!allowDuplicate) assertNotDuplicate(file, fields.title);
     const id = bugId(slug, file.next);
     const now = new Date().toISOString();
-    const bug: Bug = { ...fields, id, created: localDate(), updated: now, resolved: RESOLVED.includes(fields.status) ? now : null, changelog: [], nextChange: 1, extra: {} };
+    const resolved = RESOLVED.includes(fields.status) ? now : null;
+    const bug: Bug = { ...fields, id, created: localDate(), updated: now, resolved, questions: [], nextQuestion: 1, changelog: [], nextChange: 1, extra: {} };
+    const asked = questions.flatMap((question) => addQuestion(bug, question, actor));
     file.next += 1;
     file.bugs.push(bug);
-    return { id, events: [`Reported “${bug.title}”, ${bug.severity}, in ${STATUS_LABEL[bug.status]}`], result: toView(bug) };
+    return { id, events: [`Reported “${bug.title}”, ${bug.severity}, in ${STATUS_LABEL[bug.status]}`, ...asked], result: toView(bug) };
   });
 }
 
@@ -141,11 +144,11 @@ export function deleteBug(store: Store, slug: string, id: string, actor: Actor):
 }
 
 // ---------------------------------------------------------------------------
-// Changelog
+// What a bug holds
 // ---------------------------------------------------------------------------
 
-/** Changes to a bug's changelog answer with the whole bug, which is what the portal shows them in. */
-function changeLog(store: Store, slug: string, id: string, actor: Actor, change: (bug: Bug) => string[]): Promise<BugView> {
+/** Changes to what a bug holds answer with the whole bug, which is what the portal shows them in. */
+function changeParts(store: Store, slug: string, id: string, actor: Actor, change: (bug: Bug) => string[]): Promise<BugView> {
   return changeBugs(store, slug, actor, (file) => {
     const bug = findBug(file, id);
     const events = change(bug);
@@ -154,11 +157,28 @@ function changeLog(store: Store, slug: string, id: string, actor: Actor, change:
   });
 }
 
+// ---------------------------------------------------------------------------
+// Changelog
+// ---------------------------------------------------------------------------
+
 export const createBugChangelogEntry = (store: Store, slug: string, id: string, input: CreateChangelogEntryInput, actor: Actor) =>
-  changeLog(store, slug, id, actor, (bug) => addChange(bug, input, actor));
+  changeParts(store, slug, id, actor, (bug) => addChange(bug, input, actor));
 
 export const updateBugChangelogEntry = (store: Store, slug: string, id: string, entryId: string, patch: UpdateChangelogEntryInput, actor: Actor) =>
-  changeLog(store, slug, id, actor, (bug) => editChange(bug, entryId, patch, actor));
+  changeParts(store, slug, id, actor, (bug) => editChange(bug, entryId, patch, actor));
 
 export const deleteBugChangelogEntry = (store: Store, slug: string, id: string, entryId: string, actor: Actor) =>
-  changeLog(store, slug, id, actor, (bug) => removeChange(bug, entryId, actor));
+  changeParts(store, slug, id, actor, (bug) => removeChange(bug, entryId, actor));
+
+// ---------------------------------------------------------------------------
+// Questions
+// ---------------------------------------------------------------------------
+
+export const askBugQuestion = (store: Store, slug: string, id: string, input: AskQuestionInput, actor: Actor) =>
+  changeParts(store, slug, id, actor, (bug) => addQuestion(bug, input, actor));
+
+export const updateBugQuestion = (store: Store, slug: string, id: string, questionId: string, patch: UpdateQuestionInput, actor: Actor) =>
+  changeParts(store, slug, id, actor, (bug) => editQuestion(bug, questionId, patch, actor));
+
+export const deleteBugQuestion = (store: Store, slug: string, id: string, questionId: string, actor: Actor) =>
+  changeParts(store, slug, id, actor, (bug) => removeQuestion(bug, questionId, actor));

@@ -58,7 +58,7 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | Tool | What it does |
 |---|---|
 | `list_projects` | Every project; with `cwd`, also which one is developed in that folder |
-| `get_context` | Today's entry, the one before it, your check-in for today, open tasks, tasks finished in the last week, open bugs, and days that want a summary |
+| `get_context` | Today's entry, the one before it, your check-in for today, open tasks, tasks finished in the last week, open bugs, the questions on each task and bug, and days that want a summary |
 | `get_journal` / `write_journal` | Read a day's entry; create it, rework the sections that changed, or sum up a day you flagged |
 | `search` | Passages in the journal, tasks and bugs, by what they are about |
 | `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its changelog and history |
@@ -67,6 +67,7 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | `list_bugs` / `get_bug` | Bugs by status, severity or exact words; one bug with its changelog and history |
 | `report_bug` / `update_bug` / `delete_bug` | Bugs an agent found and didn't fix, and how far each is |
 | `create_changelog_entry` / `update_changelog_entry` / `delete_changelog_entry` | What changed for a task, or what fixed a bug, with its commits |
+| `ask_question` / `update_question` / `delete_question` | Ask you what only you can decide, on its task or bug; pass on an answer you gave in the session |
 
 What DevLog enforces, whatever the agent does:
 
@@ -86,6 +87,7 @@ You can edit anything, in the portal or in a text editor.
   is refused unless it keeps yours word for word. It also can't bring back a passage you removed.
 - **In tasks and bugs:** an agent has to have read the current title and description before it can change them.
 - **In a changelog:** an agent can't change or delete an entry you wrote. One of its own that you edit becomes yours.
+- **In questions:** an answer you gave is yours, and an answered question is a decision: an agent can't reword or delete it.
 - **At the same time:** if an agent writes while you are editing the same entry, your save merges the two versions by
   passage. If you both changed the same task description, the portal tells you and keeps what you typed.
 
@@ -159,6 +161,17 @@ a bug and ⌘F goes to the search.
 - **A bug can name the task it belongs to**, and opens it from there.
 - IDs are the project's slug and a number: `bug_shop-1`. The sidebar counts the bugs still open or being fixed.
 
+## Questions
+
+An agent that needs you to decide something asks it on the task or bug, not in the description, with the options it weighed
+and the one it would pick. An open question has no options.
+
+- **The task or bug panel** has the questions at the top. Choose an option, add a line if you like, or write your own answer,
+  and ⌘Enter sends it. The pen changes an answer, **×** deletes a question.
+- **Rows, cards and the sidebar** count the questions that wait for you.
+- **An answer you gave in the session** is passed on by the agent. It is yours, marked "via Claude Code", and you can change it.
+- The next agent reads the answers in `get_context`, and the history keeps who asked, who answered, and what.
+
 ## Search
 
 ⌘K (Ctrl+K) searches the open project from any page, and opens a day at the passage it found.
@@ -223,9 +236,9 @@ projects/
     project.md              name, description, code folders, names for search
     journal/2026-01-15.md   one file per day
     check-ins/2026-01-15.md your plan for the day, how it went, and how satisfied you were
-    tasks/tasks.md          every task with its changelog, in board order
+    tasks/tasks.md          every task with its questions and changelog, in board order
     tasks/history.md        what changed, when, and who did it
-    bugs/bugs.md            every bug with its changelog
+    bugs/bugs.md            every bug with its questions and changelog
     bugs/history.md         the same for bugs
 trash/                      deleted projects; move a folder back to restore it
 ```

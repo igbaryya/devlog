@@ -13,6 +13,8 @@ const bug = (fields: Partial<Bug> = {}): Bug => ({
   created: '2026-12-19',
   updated: null,
   resolved: null,
+  questions: [],
+  nextQuestion: 1,
   changelog: [],
   nextChange: 1,
   extra: {},
@@ -22,7 +24,8 @@ const bug = (fields: Partial<Bug> = {}): Bug => ({
 describe('bugs.md', () => {
   it('reads as the documented format', () => {
     const changelog = [{ id: 'bug_devlog-1_c1', date: '2026-12-19', by: 'claude-code', text: 'Typos are corrected', commits: ['acme/web@a1b2c3d'] }];
-    expect(renderBugs('devlog', { next: 2, bugs: [bug({ changelog, nextChange: 2 })] })).toBe(`---
+    const questions = [{ id: 'bug_devlog-1_q1', date: '2026-12-19', by: 'claude-code', text: 'Correct typos in IDs too?', options: ['Yes', 'No: an ID is exact'], recommended: 2, answer: null }];
+    expect(renderBugs('devlog', { next: 2, bugs: [bug({ questions, nextQuestion: 2, changelog, nextChange: 2 })] })).toBe(`---
 project: devlog
 next: 2
 ---
@@ -36,6 +39,7 @@ status: fixed
 severity: high
 task: DEV-004
 created: 2026-12-19
+next_question: 2
 next_change: 2
 ---
 
@@ -44,6 +48,12 @@ next_change: 2
 ## Description
 
 Type "kindel": nothing is found.
+
+## Questions
+
+- bug_devlog-1_q1 | 2026-12-19 | claude-code | Correct typos in IDs too?
+  1. Yes
+  2. No: an ID is exact (recommended)
 
 ## Changelog
 

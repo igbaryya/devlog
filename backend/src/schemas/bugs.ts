@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { projectParamsSchema } from './projects';
-import { descriptionSchema, oneLine, searchWordsSchema } from './records';
+import { askQuestionSchema, descriptionSchema, oneLine, searchWordsSchema } from './records';
 import { taskIdSchema } from './tasks';
 
 /** In the order a bug moves through them, which is the order the list shows. */
@@ -16,6 +16,10 @@ export const bugChangelogEntryIdSchema = z
   .string()
   .regex(new RegExp(`^${BUG_ID}_c\\d+$`), 'expected a changelog entry ID such as bug_devlog-1_c1')
   .describe('Changelog entry ID, e.g. bug_devlog-1_c1');
+export const bugQuestionIdSchema = z
+  .string()
+  .regex(new RegExp(`^${BUG_ID}_q\\d+$`), 'expected a question ID such as bug_devlog-1_q1')
+  .describe('Question ID, e.g. bug_devlog-1_q1');
 
 const bugFields = {
   title: oneLine.describe('What goes wrong, in one line, as someone using it would put it'),
@@ -34,6 +38,7 @@ export const createBugSchema = z.object({
   status: bugFields.status.default('open'),
   severity: bugFields.severity.default('medium'),
   task: bugFields.task.default(null),
+  questions: z.array(askQuestionSchema).max(10).default([]).describe('What only the developer can decide about it, asked with it'),
   allowDuplicate: z.boolean().default(false).describe('Report it even though another bug has the same title'),
 });
 
@@ -47,6 +52,7 @@ export const listBugsSchema = z.object({
 
 export const bugParamsSchema = projectParamsSchema.extend({ id: bugIdSchema });
 export const bugChangelogParamsSchema = bugParamsSchema.extend({ entryId: bugChangelogEntryIdSchema });
+export const bugQuestionParamsSchema = bugParamsSchema.extend({ questionId: bugQuestionIdSchema });
 
 export type BugStatus = (typeof BUG_STATUSES)[number];
 export type BugSeverity = (typeof BUG_SEVERITIES)[number];

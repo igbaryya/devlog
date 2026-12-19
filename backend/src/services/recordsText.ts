@@ -4,8 +4,8 @@ import { unreadable } from '../utils/errors';
 
 /**
  * What tasks.md and bugs.md have in common: a header with the number the next record gets, then every record as its own
- * frontmatter block and Markdown body. A body is the title, the description, and the lists DevLog keeps after it, the last
- * of them the changelog. Pure functions only.
+ * frontmatter block and Markdown body. A body is the title, the description, and the lists DevLog keeps after it: the
+ * questions first and the changelog last. Pure functions only.
  */
 
 /** Something that was changed for a task or a bug, and where to find it in the code. */
@@ -20,6 +20,32 @@ export interface ChangelogEntry {
   commits: string[];
 }
 
+/** Something only the developer can decide, asked by an agent with the options it weighed. */
+export interface Question {
+  id: string;
+  /** The day it was asked. Null for one typed into the file by hand. */
+  date: string | null;
+  /** Who asked: the name of an agent, or the developer for one typed by hand. */
+  by: string;
+  text: string;
+  /** What the asker weighed, each a whole answer. None for an open question. */
+  options: string[];
+  /** The option the asker would pick, counted from 1. */
+  recommended: number | null;
+  answer: Answer | null;
+}
+
+export interface Answer {
+  /** The option chosen, counted from 1. Null for an answer in the developer's own words alone. */
+  choice: number | null;
+  /** The developer's words, beside the choice or instead of it. */
+  text: string;
+  /** The day it was answered. Null for one typed into the file by hand. */
+  date: string | null;
+  /** The developer, or the agent that passed on what the developer told it in a session. */
+  by: string;
+}
+
 export type Block = { data: Metadata; body: string };
 
 /** A frontmatter block that has an `id` line. A horizontal rule in a description doesn't match. */
@@ -30,8 +56,19 @@ const CHANGELOG_HEADING = /^## Changelog *$/;
 const CHANGE = /^- (?:(\S+_c\d+) \| (\S+) \| ([^|]+) \| ([^|]+) \| )?(.+)$/;
 /** Stands where an entry has no day or no commits. */
 const NONE = '-';
+const QUESTIONS_HEADING = /^## Questions *$/;
+/** ID, day, who asked, then the question. A line typed by hand is only the question. */
+const QUESTION = /^- (?:(\S+_q\d+) \| (\S+) \| ([^|]+) \| )?(.+)$/;
+/** Under its question, numbered from 1. */
+const OPTION = /^ {2,4}(\d+)\. (.+)$/;
+const RECOMMENDED = ' (recommended)';
+/** Under the options. Its first line has the day, who, and the option chosen; the developer's words may go on over more lines. */
+const ANSWER = /^ {2,4}>(?: (.*))?$/;
+const ANSWERED = /^(\S+) \| ([^|]+) \| (\d+|-) \|(?: (.*))?$/;
+const QUESTION_LINE = new RegExp([QUESTION, OPTION, ANSWER].map((line) => line.source).join('|'));
 
 export const changelogEntryId = (ownerId: string, number: number) => `${ownerId}_c${number}`;
+export const questionId = (ownerId: string, number: number) => `${ownerId}_q${number}`;
 
 /** The header's fields, and each record's frontmatter with the body under it. */
 export function parseBlocks(text: string, file: string): { header: Metadata; blocks: Block[] } {
@@ -90,6 +127,56 @@ function toChange(line: string): Omit<ChangelogEntry, 'id'> & { id: string | nul
   return { id: id ?? null, date: date === NONE ? null : date, by: by.trim(), text: text.trim(), commits: commits.trim() === NONE ? [] : commits.split(',').map((commit) => commit.trim()) };
 }
 
+type Asked = Omit<Question, 'id'> & { id: string | null };
+
+/** The questions that end what is left of a body once the lists after them are taken, each with its ID, and the lines before them. */
+export function takeQuestions(lines: string[], ownerId: string, stored: unknown) {
+  const asked = takeList(lines, QUESTIONS_HEADING, QUESTION_LINE);
+  // Options or an answer with no question above them aren't a list DevLog keeps.
+  const list = !asked.list.length || QUESTION.test(asked.list[0]) ? asked : { before: lines, list: [] };
+  const questions = withIds(toQuestions(list.list), stored, (number) => questionId(ownerId, number));
+  return { before: list.before, questions: questions.items, nextQuestion: questions.next };
+}
+
+/** Each question line starts a question; the options and the answer under it are its own. */
+function toQuestions(lines: string[]): Asked[] {
+  const questions: Asked[] = [];
+  for (const line of lines) {
+    if (QUESTION.test(line)) questions.push(toQuestion(line));
+    else if (OPTION.test(line)) addOption(questions.at(-1)!, line.match(OPTION)![2]);
+    else addAnswerLine(questions.at(-1)!, line.match(ANSWER)![1] ?? '');
+  }
+  return questions.map(withValidChoice);
+}
+
+function toQuestion(line: string): Asked {
+  const [, id, date = NONE, by = DEVELOPER, text] = line.match(QUESTION)!;
+  return { id: id ?? null, date: date === NONE ? null : date, by: by.trim(), text: text.trim(), options: [], recommended: null, answer: null };
+}
+
+function addOption(question: Asked, text: string) {
+  const recommended = text.endsWith(RECOMMENDED);
+  question.options.push((recommended ? text.slice(0, -RECOMMENDED.length) : text).trim());
+  if (recommended) question.recommended = question.options.length;
+}
+
+/** The first line of an answer says who gave it, unless it was typed by hand; the lines after it go on with the words. */
+function addAnswerLine(question: Asked, text: string) {
+  if (question.answer) {
+    question.answer.text += `\n${text}`;
+    return;
+  }
+  const [, date, by, choice, words = ''] = text.match(ANSWERED) ?? ['', NONE, DEVELOPER, NONE, text];
+  question.answer = { choice: choice === NONE ? null : Number(choice), text: words, date: date === NONE ? null : date, by: by.trim() };
+}
+
+/** A number edited by hand that points past the options chooses none. */
+function withValidChoice(question: Asked): Asked {
+  const { answer, options } = question;
+  if (!answer?.choice || answer.choice <= options.length) return question;
+  return { ...question, answer: { ...answer, choice: null } };
+}
+
 export const renderFile = (header: Metadata, title: string, records: string[]) => [renderDocument(header, title), ...records].join('\n');
 
 /** A record's frontmatter, then its title, its description and the lists DevLog keeps, each left out while empty. */
@@ -106,6 +193,21 @@ const escapeMetadata = (text: string) => text.replace(LOOKS_LIKE_METADATA, '---\
 
 export const renderChangelog = ({ changelog, description }: { changelog: ChangelogEntry[]; description: string }) =>
   renderList('## Changelog', changelog.map((c) => `- ${[c.id, c.date ?? NONE, c.by, c.commits.join(', ') || NONE, c.text].join(' | ')}`), CHANGELOG_HEADING, description);
+
+export const renderQuestions = ({ questions, description }: { questions: Question[]; description: string }) =>
+  renderList('## Questions', questions.map(renderQuestion), QUESTIONS_HEADING, description);
+
+function renderQuestion({ id, date, by, text, options, recommended, answer }: Question): string {
+  const choices = options.map((option, i) => `  ${i + 1}. ${option}${recommended === i + 1 ? RECOMMENDED : ''}`);
+  return [`- ${[id, date ?? NONE, by, text].join(' | ')}`, ...choices, ...renderAnswer(answer)].join('\n');
+}
+
+function renderAnswer(answer: Answer | null): string[] {
+  if (!answer) return [];
+  const [first, ...more] = answer.text.split('\n');
+  const quoted = (line: string) => `  >${line && ` ${line}`}`;
+  return [quoted(`${[answer.date ?? NONE, answer.by, answer.choice ?? NONE].join(' | ')} |${first && ` ${first}`}`), ...more.map(quoted)];
+}
 
 /** Written even when empty if the description has a heading by that name, so the description keeps its own. */
 export function renderList(title: string, lines: string[], heading: RegExp, description: string): string {

@@ -1,5 +1,6 @@
 import { ChangelogEditor } from '@/components/ChangelogEditor';
 import { DeleteRecord, DescriptionField, HistoryList, TitleField } from '@/components/RecordFields';
+import { QuestionList } from '@/components/QuestionList';
 import { PanelLayout, PanelSection, SidePanel } from '@/components/SidePanel';
 import { SubtaskList } from '@/components/SubtaskList';
 import { GroupMenu, PriorityMenu, StatusMenu } from '@/components/TaskMenus';
@@ -7,6 +8,7 @@ import { useApi } from '@/hooks/useApi';
 import { useProject } from '@/hooks/useProject';
 import type { TaskActions } from '@/hooks/useTasks';
 import { api, type Task } from '@/lib/api';
+import { waitingLabel, waitingQuestions } from '@/lib/questions';
 import { doneSubtasks } from '@/lib/tasks';
 import { formatDateTime, formatShortDay, timeAgo } from '@/lib/time';
 
@@ -23,12 +25,18 @@ export function TaskPanel({ task, groups, actions, onClose }: Props) {
 
 function TaskDetails({ task, groups, actions, onClose }: Props & { task: Task }) {
   const deleted = `“${task.title}”${task.subtasks.length > 0 ? ' and its subtasks' : ''} will be removed from the list. Its history stays, and ${task.id} won’t be used again.`;
+  const waiting = waitingQuestions(task.questions).length;
   return (
     <PanelLayout id={task.id} onClose={onClose} tools={<DeleteRecord id={task.id} label="Delete task" message={deleted} onDelete={async () => (await actions.remove(task.id)) && onClose()} />}>
       <div>
         <TitleField text={task.title} revision={task.revision} onSave={(title, revision) => actions.update(task.id, { title, revision })} />
         <Fields task={task} groups={groups} actions={actions} />
       </div>
+      {task.questions.length > 0 && (
+        <PanelSection title="Questions" aside={waiting > 0 && waitingLabel(waiting)}>
+          <QuestionList owner={task} actions={actions} />
+        </PanelSection>
+      )}
       <PanelSection title="Description">
         <DescriptionField
           text={task.description}

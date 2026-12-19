@@ -3,12 +3,14 @@ import { ArrowUpRight } from 'lucide-react';
 import { BugStatusMenu, SeverityMenu, TaskLinkMenu } from '@/components/BugMenus';
 import { ChangelogEditor } from '@/components/ChangelogEditor';
 import { DeleteRecord, DescriptionField, HistoryList, TitleField } from '@/components/RecordFields';
+import { QuestionList } from '@/components/QuestionList';
 import { PanelLayout, PanelSection, SidePanel } from '@/components/SidePanel';
 import { useApi } from '@/hooks/useApi';
 import type { BugActions } from '@/hooks/useBugs';
 import { useProject } from '@/hooks/useProject';
 import { api, type Bug, type Task } from '@/lib/api';
 import { iconButtonClass } from '@/lib/formClasses';
+import { waitingLabel, waitingQuestions } from '@/lib/questions';
 import { formatDateTime, formatShortDay, timeAgo } from '@/lib/time';
 
 type Props = { bug: Bug | null; tasks: Task[]; actions: BugActions; onClose: () => void };
@@ -24,12 +26,18 @@ export function BugPanel({ bug, tasks, actions, onClose }: Props) {
 
 function BugDetails({ bug, tasks, actions, onClose }: Props & { bug: Bug }) {
   const deleted = `“${bug.title}” will be removed from the list. Its history stays, and ${bug.id} won’t be used again. A bug that was dealt with can keep its place as Verified or Won’t Fix.`;
+  const waiting = waitingQuestions(bug.questions).length;
   return (
     <PanelLayout id={bug.id} onClose={onClose} tools={<DeleteRecord id={bug.id} label="Delete bug" message={deleted} onDelete={async () => (await actions.remove(bug.id)) && onClose()} />}>
       <div>
         <TitleField text={bug.title} revision={bug.revision} onSave={(title, revision) => actions.update(bug.id, { title, revision })} />
         <Fields bug={bug} tasks={tasks} actions={actions} />
       </div>
+      {bug.questions.length > 0 && (
+        <PanelSection title="Questions" aside={waiting > 0 && waitingLabel(waiting)}>
+          <QuestionList owner={bug} actions={actions} />
+        </PanelSection>
+      )}
       <PanelSection title="Description">
         <DescriptionField
           text={bug.description}

@@ -53,6 +53,31 @@ export type ChangelogEntry = {
   commits: string[];
 };
 
+/** Something only the developer can decide, asked by an agent with the options it weighed. */
+export type Question = {
+  /** The task's or bug's ID, then _q and a number: DEV-001_q1. */
+  id: string;
+  /** YYYY-MM-DD, or null for one typed into the file by hand. */
+  date: string | null;
+  /** The name of the agent that asked, or 'you' for one typed by hand. */
+  by: string;
+  text: string;
+  /** Each a whole answer. None for an open question. */
+  options: string[];
+  /** The option the asker would pick, counted from 1. */
+  recommended: number | null;
+  answer: Answer | null;
+};
+
+export type Answer = AnswerInput & {
+  date: string | null;
+  /** 'you', or the agent that passed on what the developer told it. */
+  by: string;
+};
+
+/** The option chosen, counted from 1, and the developer's words; one of the two at least. */
+export type AnswerInput = { choice: number | null; text: string };
+
 export type Task = {
   id: string;
   title: string;
@@ -66,6 +91,8 @@ export type Task = {
   due: string | null;
   completed: string | null;
   subtasks: Subtask[];
+  /** In the order they were asked. */
+  questions: Question[];
   /** Oldest first. */
   changelog: ChangelogEntry[];
   /** Identifies the title and description, so an edit of either can't overwrite a newer one. */
@@ -96,6 +123,8 @@ export type Bug = {
   updated: string | null;
   /** When it was fixed or set to stay as it is. Null while that still has to happen. */
   resolved: string | null;
+  /** In the order they were asked. */
+  questions: Question[];
   /** Oldest first: the fix, with the commits it is in. */
   changelog: ChangelogEntry[];
   revision: string;
@@ -203,6 +232,8 @@ const subtasksPath = (slug: string, taskId: string, id = '') => `${tasksPath(slu
 const changelogPath = (slug: string, taskId: string, id = '') => `${tasksPath(slug, taskId)}/changelog${id && `/${id}`}`;
 const bugsPath = (slug: string, id = '') => `/projects/${slug}/bugs${id && `/${id}`}`;
 const bugChangelogPath = (slug: string, bugId: string, id = '') => `${bugsPath(slug, bugId)}/changelog${id && `/${id}`}`;
+const questionPath = (slug: string, taskId: string, id: string) => `${tasksPath(slug, taskId)}/questions/${id}`;
+const bugQuestionPath = (slug: string, bugId: string, id: string) => `${bugsPath(slug, bugId)}/questions/${id}`;
 
 export const api = {
   projects: {
@@ -246,6 +277,11 @@ export const api = {
     update: (slug: string, taskId: string, id: string, body: ChangelogInput) => request<Task>(changelogPath(slug, taskId, id), json('PATCH', body)),
     remove: (slug: string, taskId: string, id: string) => request<Task>(changelogPath(slug, taskId, id), { method: 'DELETE' }),
   },
+  /** Agents ask; the developer answers, or deletes a question. */
+  questions: {
+    answer: (slug: string, taskId: string, id: string, answer: AnswerInput | null) => request<Task>(questionPath(slug, taskId, id), json('PATCH', { answer })),
+    remove: (slug: string, taskId: string, id: string) => request<Task>(questionPath(slug, taskId, id), { method: 'DELETE' }),
+  },
   bugs: {
     list: (slug: string) => request<Bug[]>(bugsPath(slug)),
     get: (slug: string, id: string) => request<BugDetails>(bugsPath(slug, id)),
@@ -258,6 +294,10 @@ export const api = {
     create: (slug: string, bugId: string, body: ChangelogInput) => request<Bug>(bugChangelogPath(slug, bugId), json('POST', body)),
     update: (slug: string, bugId: string, id: string, body: ChangelogInput) => request<Bug>(bugChangelogPath(slug, bugId, id), json('PATCH', body)),
     remove: (slug: string, bugId: string, id: string) => request<Bug>(bugChangelogPath(slug, bugId, id), { method: 'DELETE' }),
+  },
+  bugQuestions: {
+    answer: (slug: string, bugId: string, id: string, answer: AnswerInput | null) => request<Bug>(bugQuestionPath(slug, bugId, id), json('PATCH', { answer })),
+    remove: (slug: string, bugId: string, id: string) => request<Bug>(bugQuestionPath(slug, bugId, id), { method: 'DELETE' }),
   },
   search: (slug: string, q: string, kind?: SearchKind) => request<SearchResults>(`/projects/${slug}/search?${new URLSearchParams({ q, ...(kind && { kind }) })}`),
   settings: () => request<Settings>('/settings'),

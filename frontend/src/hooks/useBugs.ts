@@ -2,8 +2,9 @@ import { useApi } from '@/hooks/useApi';
 import { useListChanges } from '@/hooks/useListChanges';
 import { api, type Bug, type BugInput, type BugPatch } from '@/lib/api';
 import type { ChangeActions } from '@/lib/changelog';
+import { withAnswer, type QuestionActions } from '@/lib/questions';
 
-export type BugActions = ChangeActions & {
+export type BugActions = ChangeActions & QuestionActions & {
   create: (input: BugInput) => Promise<boolean>;
   update: (id: string, patch: BugPatch) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
@@ -25,6 +26,16 @@ export function useBugs(slug: string, version: number) {
       run(
         () => api.bugChangelog.remove(slug, bugId, id),
         withBug(bugId, (bug) => ({ ...bug, changelog: bug.changelog.filter((c) => c.id !== id) }))
+      ),
+    answerQuestion: (bugId, id, answer) =>
+      run(
+        () => api.bugQuestions.answer(slug, bugId, id, answer),
+        withBug(bugId, (bug) => ({ ...bug, questions: withAnswer(bug.questions, id, answer) }))
+      ),
+    removeQuestion: (bugId, id) =>
+      run(
+        () => api.bugQuestions.remove(slug, bugId, id),
+        withBug(bugId, (bug) => ({ ...bug, questions: bug.questions.filter((q) => q.id !== id) }))
       ),
   };
 

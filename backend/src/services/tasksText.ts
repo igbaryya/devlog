@@ -1,12 +1,13 @@
 import { DEFAULT_GROUP, TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } from '../schemas/tasks';
 import type { Metadata } from '../storage/frontmatter';
 import {
-  countOf, descriptionOf, nextAfter, oneOf, parseBlocks, renderChangelog, renderFile, renderList, renderRecord, takeChangelog, takeList, withIds, type ChangelogEntry,
+  countOf, descriptionOf, nextAfter, oneOf, parseBlocks, renderChangelog, renderFile, renderList, renderQuestions, renderRecord, takeChangelog, takeList, takeQuestions, withIds,
+  type ChangelogEntry, type Question,
 } from './recordsText';
 
 /**
  * tasks.md as text, in the format recordsText describes. The order of tasks in the file is their order on the board, and a task's
- * body has its subtasks before the changelog. Pure functions only.
+ * body has its questions, then its subtasks, then the changelog. Pure functions only.
  */
 
 export interface Subtask {
@@ -30,6 +31,10 @@ export interface Task {
   subtasks: Subtask[];
   /** The number the next subtask gets; it only grows, so a deleted subtask's ID is never handed out again. */
   nextSubtask: number;
+  /** In the order they were asked. */
+  questions: Question[];
+  /** The number the next question gets; it only grows as well. */
+  nextQuestion: number;
   /** Oldest first. */
   changelog: ChangelogEntry[];
   /** The number the next changelog entry gets; it only grows as well. */
@@ -56,16 +61,17 @@ export function parseTasks(text: string, file: string): TaskFile {
 }
 
 function toTask(data: Metadata, body: string, file: string): Task {
-  const { id, title, status, priority, group, created, updated, due, completed, next_subtask, next_change, ...extra } = data;
+  const { id, title, status, priority, group, created, updated, due, completed, next_subtask, next_question, next_change, ...extra } = data;
   const taskId = String(id);
   const log = takeChangelog(body.split('\n'), taskId, next_change);
   const checklist = takeList(log.before, SUBTASKS_HEADING, SUBTASK);
   const subtasks = withIds(checklist.list.map(toItem), next_subtask, (number) => subtaskId(taskId, number));
+  const asked = takeQuestions(checklist.before, taskId, next_question);
 
   return {
     id: taskId,
     title: String(title ?? taskId),
-    description: descriptionOf(checklist.before),
+    description: descriptionOf(asked.before),
     status: oneOf(TASK_STATUSES, status ?? 'todo', `${taskId} has the status`, file),
     priority: oneOf(TASK_PRIORITIES, priority ?? 'medium', `${taskId} has the priority`, file),
     group: String(group ?? DEFAULT_GROUP),
@@ -75,6 +81,8 @@ function toTask(data: Metadata, body: string, file: string): Task {
     completed: completed ? String(completed) : null,
     subtasks: subtasks.items,
     nextSubtask: subtasks.next,
+    questions: asked.questions,
+    nextQuestion: asked.nextQuestion,
     changelog: log.changelog,
     nextChange: log.nextChange,
     extra,
@@ -91,9 +99,12 @@ export function renderTasks(project: string, { next, tasks }: TaskFile): string 
 }
 
 function renderTask(task: Task): string {
-  const { id, title, status, priority, group, created, updated, due, completed, nextSubtask, nextChange, extra } = task;
-  const metadata = { id, title, status, priority, group: group === DEFAULT_GROUP ? null : group, created, updated, due, completed, next_subtask: countOf(nextSubtask), next_change: countOf(nextChange), ...extra };
-  return renderRecord(metadata, task, [renderSubtasks(task), renderChangelog(task)]);
+  const { id, title, status, priority, group, created, updated, due, completed, nextSubtask, nextQuestion, nextChange, extra } = task;
+  const metadata = {
+    id, title, status, priority, group: group === DEFAULT_GROUP ? null : group, created, updated, due, completed,
+    next_subtask: countOf(nextSubtask), next_question: countOf(nextQuestion), next_change: countOf(nextChange), ...extra,
+  };
+  return renderRecord(metadata, task, [renderQuestions(task), renderSubtasks(task), renderChangelog(task)]);
 }
 
 const renderSubtasks = ({ subtasks, description }: Task) =>

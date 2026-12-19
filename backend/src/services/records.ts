@@ -1,17 +1,18 @@
 import { isDeepStrictEqual } from 'util';
-import type { CreateChangelogEntryInput, UpdateChangelogEntryInput } from '../schemas/records';
+import type { AnswerInput, AskQuestionInput, CreateChangelogEntryInput, UpdateChangelogEntryInput, UpdateQuestionInput } from '../schemas/records';
 import type { Store } from '../storage/store';
 import { DEVELOPER, type Actor } from '../utils/actor';
 import { localDate } from '../utils/dates';
-import { conflict, notFound } from '../utils/errors';
+import { badRequest, conflict, notFound } from '../utils/errors';
 import { fingerprint } from '../utils/hash';
 import { recordHistory, type HistoryLog } from './history';
 import { getProject } from './projects';
-import { changelogEntryId, type ChangelogEntry } from './recordsText';
+import { changelogEntryId, questionId, type ChangelogEntry, type Question } from './recordsText';
 
 /**
  * How tasks and bugs are changed. Both are kept in one file per project, changed only under the project's lock, with every
- * change in a history. Agents can't overwrite a title or description blind, and what the developer wrote in a changelog stays theirs.
+ * change in a history. Agents can't overwrite a title or description blind, and what the developer wrote in a changelog or
+ * answered to a question stays theirs.
  */
 
 /** Where one kind of record is kept, and how its file reads and writes. */
@@ -113,4 +114,77 @@ export function removeChange(owner: WithChangelog, id: string, actor: Actor): st
   assertMayChange(entry, actor);
   owner.changelog = owner.changelog.filter((c) => c !== entry);
   return [`Deleted from the changelog: ${describeEntry(entry)}`];
+}
+
+// ---------------------------------------------------------------------------
+// Questions: agents ask, the developer answers
+// ---------------------------------------------------------------------------
+
+type WithQuestions = { id: string; questions: Question[]; nextQuestion: number };
+type Wording = Omit<UpdateQuestionInput, 'answer'>;
+
+/** How much of an answer the history keeps: enough to know which way it went. */
+const ANSWER_IN_HISTORY = 200;
+
+function findQuestion(owner: WithQuestions, id: string): Question {
+  const question = owner.questions.find((q) => q.id === id);
+  if (!question) throw notFound(`Question ${id}`);
+  return question;
+}
+
+/** Once answered, a question is a decision; and a question the developer typed in is theirs. An agent rewords or withdraws only its own open ones. */
+function assertMayChangeQuestion(question: Question, actor: Actor) {
+  if (actor.source !== 'mcp') return;
+  if (question.answer) throw conflict(`${question.id} is answered, which makes it a decision: it stays as it is. Ask a new question if something is still open`);
+  if (question.by === DEVELOPER) throw conflict(`The developer asked ${question.id}. Leave it as it is`);
+}
+
+/** The developer's answer is theirs. An agent only passes on what it was told in a session, and may correct that. */
+function assertMayAnswer(question: Question, actor: Actor) {
+  if (actor.source === 'mcp' && question.answer?.by === DEVELOPER) {
+    throw conflict(`The developer answered ${question.id}. Leave the answer as it is, and ask a new question if something is still open`);
+  }
+}
+
+export function addQuestion(owner: WithQuestions, { question: text, options, recommended }: AskQuestionInput, actor: Actor): string[] {
+  owner.questions.push({ id: questionId(owner.id, owner.nextQuestion), date: localDate(), by: actor.name, text, options, recommended, answer: null });
+  owner.nextQuestion += 1;
+  return [`Asked “${text}”`];
+}
+
+export function editQuestion(owner: WithQuestions, id: string, { answer, ...wording }: UpdateQuestionInput, actor: Actor): string[] {
+  const question = findQuestion(owner, id);
+  return [...reword(question, wording, actor), ...(answer === undefined ? [] : setAnswer(question, answer, actor))];
+}
+
+function reword(question: Question, { question: text = question.text, options = question.options, recommended }: Wording, actor: Actor): string[] {
+  // New options without a pick of their own drop a pick that no longer points at one.
+  const pick = recommended === undefined ? question.recommended : recommended;
+  const edited = { text, options, recommended: pick && pick <= options.length ? pick : null };
+  if (isDeepStrictEqual(edited, { text: question.text, options: question.options, recommended: question.recommended })) return [];
+  assertMayChangeQuestion(question, actor);
+  Object.assign(question, edited);
+  return [`Reworded the question “${text}”`];
+}
+
+function setAnswer(question: Question, answer: AnswerInput | null, actor: Actor): string[] {
+  assertMayAnswer(question, actor);
+  if (answer?.choice && answer.choice > question.options.length) throw badRequest(`${question.id} has ${question.options.length || 'no'} options to choose from`);
+  if (isDeepStrictEqual(answer, question.answer && { choice: question.answer.choice, text: question.answer.text })) return [];
+  question.answer = answer && { ...answer, date: localDate(), by: actor.name };
+  if (!question.answer) return [`Took back the answer to “${question.text}”`];
+  return [`${actor.source === 'mcp' ? 'Passed on the answer to' : 'Answered'} “${question.text}”${describeAnswer(question.options, question.answer)}`];
+}
+
+/** ` with “the option”: the developer's words`, each part only when there is one. */
+function describeAnswer(options: string[], { choice, text }: AnswerInput): string {
+  const words = text.length > ANSWER_IN_HISTORY ? `${text.slice(0, ANSWER_IN_HISTORY - 1)}…` : text;
+  return `${choice ? ` with “${options[choice - 1]}”` : ''}${words && `: ${words}`}`;
+}
+
+export function removeQuestion(owner: WithQuestions, id: string, actor: Actor): string[] {
+  const question = findQuestion(owner, id);
+  assertMayChangeQuestion(question, actor);
+  owner.questions = owner.questions.filter((q) => q !== question);
+  return [`Deleted the question “${question.text}”`];
 }

@@ -1,4 +1,4 @@
-import type { CreateChangelogEntryInput, UpdateChangelogEntryInput } from '../schemas/records';
+import type { AskQuestionInput, CreateChangelogEntryInput, UpdateChangelogEntryInput, UpdateQuestionInput } from '../schemas/records';
 import { DEFAULT_GROUP, type CreateTaskInput, type ListTasksInput, type RenameGroupInput, type TaskStatus, type UpdateSubtaskInput, type UpdateTaskInput } from '../schemas/tasks';
 import { tasksFile } from '../storage/paths';
 import type { Store } from '../storage/store';
@@ -8,15 +8,16 @@ import { badRequest, conflict, notFound } from '../utils/errors';
 import { readHistory, TASK_HISTORY } from './history';
 import { taskPrefix } from './projects';
 import {
-  addChange, assertFreshText, changeRecords, editChange, mentions, readRecords, removeChange, revisionOf, sameTitle, touch, withNote, type Change, type RecordFile,
+  addChange, addQuestion, assertFreshText, changeRecords, editChange, editQuestion, mentions, readRecords, removeChange, removeQuestion, revisionOf, sameTitle, touch, withNote,
+  type Change, type RecordFile,
 } from './records';
 import { parseTasks, renderTasks, subtaskId, type Subtask, type Task, type TaskFile } from './tasksText';
 
 /** A task as the portal and agents see it. `revision` covers the title and description: the parts where an overwrite loses words. */
-export type TaskView = Omit<Task, 'nextSubtask' | 'nextChange' | 'extra'> & { revision: string };
+export type TaskView = Omit<Task, 'nextSubtask' | 'nextQuestion' | 'nextChange' | 'extra'> & { revision: string };
 export type TaskEvent = { at: string; taskId: string; actor: string; text: string };
 export type TaskDetails = TaskView & { history: TaskEvent[] };
-/** A task among others, as agents list them. The changelog only grows, so they read it on the task itself. */
+/** A task among others, as agents list them, with its questions. The changelog only grows, so they read it on the task itself. */
 export type TaskSummary = Omit<TaskView, 'changelog'>;
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
@@ -29,7 +30,7 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
 };
 
 function toView(task: Task): TaskView {
-  const { nextSubtask: _nextSubtask, nextChange: _nextChange, extra: _extra, ...fields } = task;
+  const { nextSubtask: _nextSubtask, nextQuestion: _nextQuestion, nextChange: _nextChange, extra: _extra, ...fields } = task;
   return { ...fields, revision: revisionOf(task) };
 }
 
@@ -69,7 +70,7 @@ export async function getTask(store: Store, slug: string, id: string): Promise<T
 }
 
 export function createTask(store: Store, slug: string, input: CreateTaskInput, actor: Actor): Promise<TaskView> {
-  const { subtasks, allowDuplicate, ...fields } = input;
+  const { subtasks, questions, allowDuplicate, ...fields } = input;
   return changeTasks(store, slug, actor, (file) => {
     if (!allowDuplicate) assertNotDuplicate(file, fields.title);
     const id = `${taskPrefix(slug)}-${String(file.next).padStart(3, '0')}`;
@@ -83,13 +84,16 @@ export function createTask(store: Store, slug: string, input: CreateTaskInput, a
       completed: fields.status === 'done' ? now : null,
       subtasks: subtasks.map((title, i) => ({ id: subtaskId(id, i + 1), title, done: false })),
       nextSubtask: subtasks.length + 1,
+      questions: [],
+      nextQuestion: 1,
       changelog: [],
       nextChange: 1,
       extra: {},
     };
+    const asked = questions.flatMap((question) => addQuestion(task, question, actor));
     file.next += 1;
     file.tasks.push(task);
-    return { id, events: [`Created “${task.title}” in ${STATUS_LABEL[task.status]}`], result: toView(task) };
+    return { id, events: [`Created “${task.title}” in ${STATUS_LABEL[task.status]}`, ...asked], result: toView(task) };
   });
 }
 
@@ -236,4 +240,20 @@ export function updateChangelogEntry(store: Store, slug: string, taskId: string,
 
 export function deleteChangelogEntry(store: Store, slug: string, taskId: string, id: string, actor: Actor): Promise<TaskView> {
   return changeParts(store, slug, taskId, actor, (task) => removeChange(task, id, actor));
+}
+
+// ---------------------------------------------------------------------------
+// Questions
+// ---------------------------------------------------------------------------
+
+export function askQuestion(store: Store, slug: string, taskId: string, input: AskQuestionInput, actor: Actor): Promise<TaskView> {
+  return changeParts(store, slug, taskId, actor, (task) => addQuestion(task, input, actor));
+}
+
+export function updateQuestion(store: Store, slug: string, taskId: string, id: string, patch: UpdateQuestionInput, actor: Actor): Promise<TaskView> {
+  return changeParts(store, slug, taskId, actor, (task) => editQuestion(task, id, patch, actor));
+}
+
+export function deleteQuestion(store: Store, slug: string, taskId: string, id: string, actor: Actor): Promise<TaskView> {
+  return changeParts(store, slug, taskId, actor, (task) => removeQuestion(task, id, actor));
 }

@@ -1,21 +1,24 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createChangelogEntrySchema } from '../schemas/records';
+import { answerSchema, askQuestionSchema, createChangelogEntrySchema, updateQuestionSchema } from '../schemas/records';
 import { createTaskSchema } from '../schemas/tasks';
 import type { Store } from '../storage/store';
 import { storeWithProject } from '../test/helpers';
 import { agentActor, uiActor } from '../utils/actor';
 import { localDate } from '../utils/dates';
 import {
+  askQuestion,
   createChangelogEntry,
   createSubtask,
   createTask,
   deleteChangelogEntry,
+  deleteQuestion,
   deleteSubtask,
   deleteTask,
   getTask,
   listTasks,
   renameGroup,
   updateChangelogEntry,
+  updateQuestion,
   updateSubtask,
   updateTask,
 } from './tasks';
@@ -194,6 +197,74 @@ describe('tasks', () => {
 
     it.each(['a1b2c3', 'main', 'a/b/c@a1b2c3d', 'a1b2c3d | x', 'a1b2c3d, e4f5a6b', 'https://example.com/commit/a1b2c3d'])('refuses the commit %j', (typed) => {
       expect(createChangelogEntrySchema.safeParse({ text: 'x', commits: [typed] }).success).toBe(false);
+    });
+  });
+
+  describe('questions', () => {
+    const OPTIONS = ['In the sidebar', 'In the header'];
+    const ask = (question: string, fields = {}) => askQuestion(store, 'devlog', 'DEV-001', askQuestionSchema.parse({ question, ...fields }), agent);
+    const answer = (id: string, given: object | null, actor = uiActor) =>
+      updateQuestion(store, 'devlog', 'DEV-001', id, updateQuestionSchema.parse({ answer: given && answerSchema.parse(given) }), actor);
+
+    beforeEach(async () => {
+      await create('Build navigation');
+    });
+
+    it('keeps what an agent asked with the options it weighed, and asks with a new task too', async () => {
+      await ask('Where does the switcher go?', { options: OPTIONS, recommended: 1 });
+      const { questions, history } = await getTask(store, 'devlog', 'DEV-001');
+      expect(questions).toEqual([
+        { id: 'DEV-001_q1', date: localDate(), by: 'claude-code', text: 'Where does the switcher go?', options: OPTIONS, recommended: 1, answer: null },
+      ]);
+      expect(history[0].text).toBe('Asked “Where does the switcher go?”');
+      const created = await createTask(store, 'devlog', createTaskSchema.parse({ title: 'Build search', questions: [{ question: 'Search the trash too?' }] }), agent);
+      expect(created.questions).toMatchObject([{ id: 'DEV-002_q1', text: 'Search the trash too?', options: [], answer: null }]);
+      expect((await getTask(store, 'devlog', 'DEV-002')).history.map((event) => event.text)).toEqual(['Asked “Search the trash too?”', 'Created “Build search” in Todo']);
+    });
+
+    it("records the developer's answer: an option, their words, or both", async () => {
+      await ask('Where does the switcher go?', { options: OPTIONS, recommended: 1 });
+      const answered = await answer('DEV-001_q1', { choice: 2, text: 'The sidebar is full' });
+      expect(answered.questions[0].answer).toEqual({ choice: 2, text: 'The sidebar is full', date: localDate(), by: 'you' });
+      expect((await getTask(store, 'devlog', 'DEV-001')).history[0].text).toBe('Answered “Where does the switcher go?” with “In the header”: The sidebar is full');
+      await answer('DEV-001_q1', { choice: 2, text: 'The sidebar is full' });
+      expect((await getTask(store, 'devlog', 'DEV-001')).history).toHaveLength(3);
+      expect((await answer('DEV-001_q1', null)).questions[0].answer).toBeNull();
+    });
+
+    it('refuses an answer with nothing in it, or an option that is not there', async () => {
+      await ask('Where does the switcher go?', { options: OPTIONS });
+      expect(answerSchema.safeParse({ text: '  ' }).success).toBe(false);
+      await expect(answer('DEV-001_q1', { choice: 3 })).rejects.toThrow('DEV-001_q1 has 2 options to choose from');
+      expect(askQuestionSchema.safeParse({ question: 'Which?', options: ['Only one'] }).success).toBe(false);
+      expect(askQuestionSchema.safeParse({ question: 'Which?', options: OPTIONS, recommended: 3 }).success).toBe(false);
+    });
+
+    it("lets an agent pass on what the developer told it, but never change the developer's own answer", async () => {
+      await ask('Where does the switcher go?', { options: OPTIONS });
+      await answer('DEV-001_q1', { choice: 1 }, agent);
+      expect((await getTask(store, 'devlog', 'DEV-001')).history[0].text).toBe('Passed on the answer to “Where does the switcher go?” with “In the sidebar”');
+      expect((await answer('DEV-001_q1', { choice: 1, text: 'For now' }, agent)).questions[0].answer).toMatchObject({ by: 'claude-code', text: 'For now' });
+      await answer('DEV-001_q1', { choice: 2 });
+      await expect(answer('DEV-001_q1', { choice: 1 }, agent)).rejects.toThrow('The developer answered DEV-001_q1');
+    });
+
+    it('lets an agent reword or withdraw only an open question of its own', async () => {
+      await ask('Where does the switcher go?', { options: OPTIONS, recommended: 2 });
+      const reworded = await updateQuestion(store, 'devlog', 'DEV-001', 'DEV-001_q1', updateQuestionSchema.parse({ options: ['In the sidebar', 'In a menu'] }), agent);
+      expect(reworded.questions[0]).toMatchObject({ options: ['In the sidebar', 'In a menu'], recommended: 2 });
+      await answer('DEV-001_q1', { choice: 1 }, agent);
+      await expect(updateQuestion(store, 'devlog', 'DEV-001', 'DEV-001_q1', { question: 'Where?' }, agent)).rejects.toThrow('DEV-001_q1 is answered');
+      await expect(deleteQuestion(store, 'devlog', 'DEV-001', 'DEV-001_q1', agent)).rejects.toThrow('DEV-001_q1 is answered');
+      expect((await deleteQuestion(store, 'devlog', 'DEV-001', 'DEV-001_q1', uiActor)).questions).toEqual([]);
+      expect((await ask('Again?')).questions.map((q) => q.id)).toEqual(['DEV-001_q2']);
+      expect((await deleteQuestion(store, 'devlog', 'DEV-001', 'DEV-001_q2', agent)).questions).toEqual([]);
+    });
+
+    it('drops a pick that no longer points at an option', async () => {
+      await ask('Where does the switcher go?', { options: [...OPTIONS, 'Nowhere'], recommended: 3 });
+      const reworded = await updateQuestion(store, 'devlog', 'DEV-001', 'DEV-001_q1', { options: OPTIONS }, agent);
+      expect(reworded.questions[0].recommended).toBeNull();
     });
   });
 });

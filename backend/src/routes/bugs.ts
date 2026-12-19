@@ -1,16 +1,18 @@
 import { FastifyInstance } from 'fastify';
-import { bugChangelogParamsSchema, bugParamsSchema, createBugSchema, listBugsSchema, updateBugSchema } from '../schemas/bugs';
+import { bugChangelogParamsSchema, bugParamsSchema, bugQuestionParamsSchema, createBugSchema, listBugsSchema, updateBugSchema } from '../schemas/bugs';
 import { projectParamsSchema } from '../schemas/projects';
-import { createChangelogEntrySchema, updateChangelogEntrySchema } from '../schemas/records';
+import { createChangelogEntrySchema, updateChangelogEntrySchema, updateQuestionSchema } from '../schemas/records';
 import {
   createBug,
   createBugChangelogEntry,
   deleteBug,
   deleteBugChangelogEntry,
+  deleteBugQuestion,
   getBug,
   listBugs,
   updateBug,
   updateBugChangelogEntry,
+  updateBugQuestion,
 } from '../services/bugs';
 import { uiActor } from '../utils/actor';
 
@@ -55,5 +57,16 @@ export async function bugsRoutes(fastify: FastifyInstance) {
   fastify.delete('/projects/:slug/bugs/:id/changelog/:entryId', async (request) => {
     const { slug, id, entryId } = bugChangelogParamsSchema.parse(request.params);
     return deleteBugChangelogEntry(fastify.store, slug, id, entryId, uiActor);
+  });
+
+  // Agents ask over MCP; here the developer answers, or deletes a question.
+  fastify.patch('/projects/:slug/bugs/:id/questions/:questionId', async (request) => {
+    const { slug, id, questionId } = bugQuestionParamsSchema.parse(request.params);
+    return updateBugQuestion(fastify.store, slug, id, questionId, updateQuestionSchema.parse(request.body), uiActor);
+  });
+
+  fastify.delete('/projects/:slug/bugs/:id/questions/:questionId', async (request) => {
+    const { slug, id, questionId } = bugQuestionParamsSchema.parse(request.params);
+    return deleteBugQuestion(fastify.store, slug, id, questionId, uiActor);
   });
 }

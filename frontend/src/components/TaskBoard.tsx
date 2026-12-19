@@ -1,4 +1,5 @@
 import { useRef, useState, type HTMLAttributes } from 'react';
+import { WaitingQuestions } from '@/components/QuestionList';
 import { QuickAdd } from '@/components/QuickAdd';
 import { PriorityIcon, StatusIcon } from '@/components/TaskIcons';
 import { DueDate, GroupChip, SubtaskCount } from '@/components/TaskMeta';
@@ -6,6 +7,7 @@ import { useBoardDrag, type Drag } from '@/hooks/useBoardDrag';
 import { useFlip } from '@/hooks/useFlip';
 import type { TaskActions } from '@/hooks/useTasks';
 import type { Task, TaskStatus } from '@/lib/api';
+import { waitingQuestions } from '@/lib/questions';
 import { DEFAULT_GROUP, STATUSES, tasksIn } from '@/lib/tasks';
 
 /** Done grows forever; the board shows the latest and folds the rest. */
@@ -104,8 +106,9 @@ function TaskCard({ task, dragging, open, onOpen, dragProps }: { task: Task; dra
         <PriorityIcon priority={task.priority} />
       </div>
       <p className={`mt-1.5 text-sm leading-snug break-words ${finished ? 'text-muted-foreground' : ''}`}>{task.title}</p>
-      {(task.group !== DEFAULT_GROUP || task.due || task.subtasks.length > 0) && (
+      {(task.group !== DEFAULT_GROUP || task.due || task.subtasks.length > 0 || waitingQuestions(task.questions).length > 0) && (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <WaitingQuestions questions={task.questions} />
           <GroupChip task={task} />
           {!finished && <DueDate task={task} />}
           <SubtaskCount task={task} />

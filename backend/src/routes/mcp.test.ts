@@ -169,6 +169,30 @@ describe('MCP endpoint', () => {
     expect((await app.inject({ method: 'GET', url: `/api/projects/devlog/bugs/${id}` })).statusCode).toBe(404);
   });
 
+  it('lets an agent ask, the developer answer in the portal, and the next agent read the answer', async () => {
+    const send = (method: 'PATCH' | 'DELETE', url: string, payload?: object) => app.inject({ method, url: `/api/projects/devlog${url}`, payload, headers: LOCAL_WRITE });
+    const asked = { question: 'Which format?', options: ['CSV', 'Markdown'], recommended: 2 };
+    const { task } = (await call('create_task', { project: 'devlog', title: 'Let people export a project', questions: [asked] })).structuredContent;
+    const q1 = `${task.id}_q1`;
+    expect(task.questions).toMatchObject([{ id: q1, by: 'devlog-test', recommended: 2, answer: null }]);
+
+    expect((await send('PATCH', `/tasks/${task.id}/questions/${q1}`, { answer: { choice: 2, text: 'People read it' } })).json().questions[0].answer).toMatchObject({ choice: 2, by: 'you' });
+    expect((await call('update_question', { project: 'devlog', taskId: task.id, id: q1, answer: { choice: 1 } })).content[0].text).toContain('The developer answered');
+    const open = (await call('get_context', { project: 'devlog' })).structuredContent.openTasks.find((t: { id: string }) => t.id === task.id);
+    expect(open.questions).toMatchObject([{ text: 'Which format?', answer: { choice: 2, text: 'People read it' } }]);
+    expect((await call('search', { project: 'devlog', q: 'markdown', kind: 'task' })).structuredContent.results).toMatchObject([{ id: task.id, passages: [{ section: 'Questions' }] }]);
+
+    const { bug } = (await call('report_bug', { project: 'devlog', title: 'The export drops emoji' })).structuredContent;
+    expect((await call('ask_question', { project: 'devlog', question: 'Drop them on purpose?' })).content[0].text).toContain('Send taskId or bugId');
+    expect((await call('ask_question', { project: 'devlog', bugId: bug.id, question: 'Drop them on purpose?' })).structuredContent.bug.questions).toMatchObject([{ id: `${bug.id}_q1` }]);
+    const passed = await call('update_question', { project: 'devlog', bugId: bug.id, id: `${bug.id}_q1`, answer: { text: 'No, keep them' } });
+    expect(passed.structuredContent.bug.questions[0].answer).toMatchObject({ choice: null, by: 'devlog-test' });
+    expect((await call('delete_question', { project: 'devlog', bugId: bug.id, id: `${bug.id}_q1` })).content[0].text).toContain('is answered');
+    expect((await send('DELETE', `/bugs/${bug.id}/questions/${bug.id}_q1`)).json().questions).toEqual([]);
+    await call('delete_bug', { project: 'devlog', id: bug.id });
+    await call('delete_task', { project: 'devlog', id: task.id });
+  });
+
   it('finds passages by other words, and reads a name the agent replaced under both', async () => {
     const { revision } = (await call('get_journal', { project: 'devlog' })).structuredContent.entry;
     const written = await call('write_journal', {
