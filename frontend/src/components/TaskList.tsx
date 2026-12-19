@@ -94,13 +94,13 @@ function GroupHeader({ group, tasks, progress, actions, folded, onToggle }: Grou
   );
 }
 
-/** Behind the header, its width the share that is done, then under way in a lighter step of the same colour. */
+/** Behind the header, its width the share that is done, then under way: each in its status's colour, as on the rows' icons. */
 function ProgressFill({ progress: { total, done, moving } }: { progress: Progress }) {
   const width = (n: number) => ({ width: `${percent(n, total)}%` });
   return (
     <div aria-hidden className="absolute inset-0 -z-10 flex">
-      <div className="bg-primary/12 transition-[width] duration-500 ease-settle" style={width(done)} />
-      <div className="bg-primary/6 transition-[width] duration-500 ease-settle" style={width(moving)} />
+      <div className="bg-status-done/22 transition-[width] duration-500 ease-settle" style={width(done)} />
+      <div className="bg-status-in-progress/20 transition-[width] duration-500 ease-settle" style={width(moving)} />
     </div>
   );
 }
