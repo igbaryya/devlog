@@ -12,10 +12,8 @@ import {
   DEFAULT_GROUP, GROUP_MAX_LENGTH, groupTasks, nextSort, percent, progressOf, sortTasks, statusCounts, type Progress, type SortColumn, type TaskGroup, type TaskSort,
 } from '@/lib/tasks';
 
-const COLUMNS = 'grid grid-cols-[1.25rem_1.75rem_5.5rem_minmax(0,1fr)_7.5rem_9rem_5.5rem] items-center gap-2 px-3';
-
-/** The tree's line down a group, from under the fold of its header. */
-const GUIDE = 'pointer-events-none absolute left-6 w-px bg-border';
+/** Indented further than the group headers, so the tasks sit under their group. */
+const COLUMNS = 'grid grid-cols-[1.75rem_5.5rem_minmax(0,1fr)_7.5rem_9rem_5.5rem] items-center gap-2 pr-3 pl-10';
 
 type Props = {
   tasks: Task[];
@@ -41,7 +39,6 @@ export function TaskList({ tasks, allTasks, actions, openId, onOpen, sort, onSor
       <div ref={list} className="relative min-w-[46rem]">
         <div className={`${COLUMNS} border-b border-border py-1.5 text-xs font-medium text-muted-foreground`}>
           <span />
-          <span />
           <ColumnHeader label="ID" className="-ml-2" {...header('id')} />
           <ColumnHeader label="Title" className="-ml-2" {...header('title')} />
           <ColumnHeader label="Priority" {...header('priority')} />
@@ -56,10 +53,8 @@ export function TaskList({ tasks, allTasks, actions, openId, onOpen, sort, onSor
                 {tasks.map((task) => (
                   <TaskRow key={task.id} task={task} actions={actions} open={openId === task.id} onOpen={() => onOpen(task.id)} />
                 ))}
-                <div className={`${COLUMNS} relative py-1.5`}>
-                  <span aria-hidden className={`${GUIDE} top-0 h-1/2`} />
-                  <Branch />
-                  <div className="col-span-6 -ml-0.5">
+                <div className={`${COLUMNS} py-1.5`}>
+                  <div className="col-span-full -ml-0.5">
                     <QuickAdd label="Add task" placeholder="What needs to happen?" onAdd={(title) => actions.create({ title, group })} />
                   </div>
                 </div>
@@ -80,7 +75,6 @@ function GroupHeader({ group, tasks, progress, actions, folded, onToggle }: Grou
   return (
     <div data-flip={`group:${group}`} className={`relative isolate flex items-center gap-2 overflow-hidden border-border/70 bg-card px-3 py-1.5 ${folded ? '' : 'border-b'}`}>
       <ProgressFill progress={progress} />
-      {!folded && <span aria-hidden className={`${GUIDE} top-[calc(50%+0.75rem)] bottom-0`} />}
       <FoldButton open={!folded} label={`Tasks in ${group}`} onToggle={onToggle} className="text-muted-foreground" />
       <Icon size={14} aria-hidden className="shrink-0 text-muted-foreground" />
       <InlineName
@@ -108,15 +102,6 @@ function ProgressFill({ progress: { total, done, moving } }: { progress: Progres
       <div className="bg-primary/12 transition-[width] duration-500 ease-settle" style={width(done)} />
       <div className="bg-primary/6 transition-[width] duration-500 ease-settle" style={width(moving)} />
     </div>
-  );
-}
-
-/** A row's branch off its group's line, across to the row. */
-function Branch() {
-  return (
-    <span aria-hidden className="relative self-stretch">
-      <span className="absolute top-1/2 left-3 h-px w-4 bg-border" />
-    </span>
   );
 }
 
@@ -156,9 +141,7 @@ function TaskRow({ task, actions, open, onOpen }: { task: Task; actions: TaskAct
 
   return (
     <div data-flip={task.id} className="relative border-b border-border/70 bg-card">
-      <span aria-hidden className={`${GUIDE} inset-y-0`} />
       <div className={`${COLUMNS} py-1 transition-colors ${open ? 'bg-primary/7' : 'hover:bg-muted/50'}`}>
-        <Branch />
         <FoldButton open={expanded} label={`Subtasks of ${task.id}`} onToggle={() => setExpanded(!expanded)} className={task.subtasks.length ? 'text-muted-foreground' : 'text-muted-foreground/40'} />
         <span className="font-mono text-xs text-muted-foreground">{task.id}</span>
         <button type="button" onClick={onOpen} className="flex min-w-0 items-center gap-3 py-1.5 text-left text-sm">
