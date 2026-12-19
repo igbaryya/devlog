@@ -8,7 +8,7 @@ import { byDay, countChanges, findChanges } from '@/lib/changelog';
 import { byRepo, describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
 import { slugify } from '@/lib/projects';
-import { answeredBy, chosenOption, firstWaiting, nextWaiting, waitingLabel, withAnswer } from '@/lib/questions';
+import { answeredBy, chosenOption, nextWaiting, startAt, waitingLabel, withAnswer } from '@/lib/questions';
 import {
   actorLabel, filterTasks, groupNames, groupTasks, moveTask, nextSort, NO_FILTER, percent, progressOf, sortTasks, statusCounts, tasksIn, type SortColumn,
 } from '@/lib/tasks';
@@ -272,9 +272,9 @@ const question = (number: number, fields: Partial<Question> = {}): Question => (
 describe('questions', () => {
   const answered = question(1, { answer: { choice: 2, text: '', date: '2026-12-19', by: 'you' } });
 
-  it('starts at the first question that waits, and an answer goes on to the next, coming round for one skipped', () => {
+  it('starts at the one a link opened or the first that waits, and an answer goes on to the next, coming round for one skipped', () => {
     const questions = [answered, question(2), question(3)];
-    expect([firstWaiting(questions), firstWaiting([answered])]).toEqual([1, 0]);
+    expect([startAt(questions, null), startAt([answered], null), startAt(questions, 'DEV-001_q3'), startAt(questions, 'DEV-001_q9')]).toEqual([1, 0, 2, 1]);
     expect([nextWaiting(questions, 1), nextWaiting(questions, 2), nextWaiting([answered], 0)]).toEqual([2, 1, 0]);
     expect([waitingLabel(1), waitingLabel(2)]).toEqual(['1 question waits for you', '2 questions wait for you']);
   });

@@ -154,6 +154,16 @@ export type CheckIn = {
 /** What is left out stays as it is; an empty text takes it away. */
 export type CheckInPatch = { plan?: string; reflection?: string; satisfaction?: number | null };
 
+/** Something only the developer can do: answer what an agent asked, review a task, or check that a fix works. */
+export type Need = {
+  kind: 'question' | 'review' | 'fix';
+  on: 'task' | 'bug';
+  /** The task's or the bug's. */
+  id: string;
+  title: string;
+  question: Pick<Question, 'id' | 'text'> | null;
+};
+
 export type Overview = {
   project: Project;
   latestEntry: JournalEntry | null;
@@ -161,6 +171,8 @@ export type Overview = {
   memory: Memory | null;
   /** Today's. */
   checkIn: CheckIn | null;
+  /** The questions that wait for an answer, then the tasks in review and the fixes to check. */
+  needsYou: Need[];
   doneToday: Task[];
   /** The last two weeks, oldest first and ending today. */
   lastDays: { date: string; satisfaction: number | null }[];

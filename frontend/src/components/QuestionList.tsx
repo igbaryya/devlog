@@ -1,19 +1,21 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight, MessageCircleQuestionMark, PenLine, X } from 'lucide-react';
 import { FormActions } from '@/components/FormField';
 import type { AnswerInput, Question } from '@/lib/api';
 import { inputClass } from '@/lib/formClasses';
-import { answeredBy, askedBy, chosenOption, firstWaiting, nextWaiting, waitingLabel, waitingQuestions, type QuestionActions } from '@/lib/questions';
+import { answeredBy, askedBy, chosenOption, nextWaiting, startAt, waitingLabel, waitingQuestions, type OpenedQuestion, type QuestionActions } from '@/lib/questions';
 
 type Props = { owner: { id: string; questions: Question[] }; actions: QuestionActions };
 
 /**
- * What agents asked the developer about a task or a bug, one question at a time in the order asked, from the first that
- * waits. A first answer goes on to the next question that waits, and puts the cursor in it.
+ * What agents asked the developer about a task or a bug, one question at a time in the order asked, from the one a link
+ * opened or else the first that waits. A first answer goes on to the next question that waits, and puts the cursor in it.
  */
 export function QuestionList({ owner, actions }: Props) {
   const { questions } = owner;
-  const [step, setStep] = useState(() => firstWaiting(questions));
+  const opened = (useLocation().state as Partial<OpenedQuestion> | null)?.question ?? null;
+  const [step, setStep] = useState(() => startAt(questions, opened));
   const [answered, setAnswered] = useState(false);
   const shown = Math.min(step, questions.length - 1);
   const question = questions[shown];

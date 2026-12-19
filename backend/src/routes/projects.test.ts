@@ -64,6 +64,21 @@ describe('projects', () => {
     });
   });
 
+  it('lists what needs the developer: the questions that wait, then the tasks in review and the fixes to check', async () => {
+    await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
+    await send('POST', '/projects/devlog/tasks', { title: 'Build the board', questions: [{ question: 'Columns or rows?', options: ['Columns', 'Rows'], recommended: 1 }, { question: 'Who uses it?' }] });
+    await send('POST', '/projects/devlog/tasks', { title: 'Pick a name', status: 'in-review' });
+    await send('POST', '/projects/devlog/bugs', { title: 'The board flickers', status: 'fixed', questions: [{ question: 'Only in Safari?' }] });
+    await send('PATCH', '/projects/devlog/tasks/DEV-001/questions/DEV-001_q2', { answer: { text: 'Me' } });
+
+    expect((await get('/projects/devlog/overview')).needsYou).toEqual([
+      { kind: 'question', on: 'task', id: 'DEV-001', title: 'Build the board', question: { id: 'DEV-001_q1', text: 'Columns or rows?' } },
+      { kind: 'question', on: 'bug', id: 'bug_devlog-1', title: 'The board flickers', question: { id: 'bug_devlog-1_q1', text: 'Only in Safari?' } },
+      { kind: 'review', on: 'task', id: 'DEV-002', title: 'Pick a name', question: null },
+      { kind: 'fix', on: 'bug', id: 'bug_devlog-1', title: 'The board flickers', question: null },
+    ]);
+  });
+
   it('shows the day\'s plan and how it went on the overview', async () => {
     await send('POST', '/projects', { name: 'DevLog', slug: 'devlog' });
     await send('POST', '/projects/devlog/tasks', { title: 'Pick a name', status: 'done' });

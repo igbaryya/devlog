@@ -15,8 +15,14 @@ export const withAnswer = (questions: Question[], id: string, answer: AnswerInpu
 /** Asked, and not answered yet. */
 export const waitingQuestions = (questions: Question[]) => questions.filter((question) => !question.answer);
 
-/** Where to start: at the first question that waits, or at the first one when all are answered. */
-export const firstWaiting = (questions: Question[]) => Math.max(0, questions.findIndex((question) => !question.answer));
+/** What a link hands to the task or bug it opens: the question to show. */
+export type OpenedQuestion = { question: string };
+
+/** Where to start: at the question a link opened, or else at the first that waits, or at the first when all are answered. */
+export const startAt = (questions: Question[], opened: string | null) => {
+  const linked = questions.findIndex((question) => question.id === opened);
+  return linked >= 0 ? linked : Math.max(0, questions.findIndex((question) => !question.answer));
+};
 
 /** The question that waits after the one at `from`, coming round to the start for one skipped; `from` itself when none waits. */
 export const nextWaiting = (questions: Question[], from: number) => {
