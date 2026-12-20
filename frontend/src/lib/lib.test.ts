@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bug, CheckIn, Question, Task } from '@/lib/api';
-import { filterBugs, groupBugs, isBroken, NO_BUG_FILTER } from '@/lib/bugs';
+import { addTags, filterBugs, groupBugs, isBroken, NO_BUG_FILTER, tagsIn } from '@/lib/bugs';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
 import { askedNow, averageSatisfaction, partOfDay, pastDayTitle } from '@/lib/checkIn';
 import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
@@ -252,7 +252,7 @@ describe('marbling', () => {
 });
 
 const bug = (number: number, fields: Partial<Bug> = {}): Bug => ({
-  id: `bug_devlog-${number}`, title: `Bug ${number}`, description: '', status: 'open', severity: 'medium', task: null, created: '2026-12-19', updated: null, resolved: null, questions: [], changelog: [], revision: '', ...fields,
+  id: `bug_devlog-${number}`, title: `Bug ${number}`, description: '', status: 'open', severity: 'medium', task: null, tags: [], created: '2026-12-19', updated: null, resolved: null, questions: [], changelog: [], revision: '', ...fields,
 });
 
 describe('bugs', () => {
@@ -270,6 +270,17 @@ describe('bugs', () => {
     expect(filterBugs(bugs, { ...NO_BUG_FILTER, severity: 'high' }).map((b) => b.id)).toEqual(['bug_devlog-1']);
     expect(filterBugs(bugs, { ...NO_BUG_FILTER, search: 'dev-004' }).map((b) => b.id)).toEqual(['bug_devlog-1']);
     expect(filterBugs(bugs, { ...NO_BUG_FILTER, search: 'a1b2c3d typos' }).map((b) => b.id)).toEqual(['bug_devlog-2']);
+  });
+
+  it('filters by a tag, and finds a tag by its words', () => {
+    const bugs = [bug(1, { tags: ['safari', 'checkout'] }), bug(2, { tags: ['checkout'] }), bug(3)];
+    expect(tagsIn(bugs)).toEqual(['checkout', 'safari']);
+    expect(filterBugs(bugs, { ...NO_BUG_FILTER, tag: 'checkout' }).map((b) => b.id)).toEqual(['bug_devlog-1', 'bug_devlog-2']);
+    expect(filterBugs(bugs, { ...NO_BUG_FILTER, tag: 'checkout', search: 'safari' }).map((b) => b.id)).toEqual(['bug_devlog-1']);
+  });
+
+  it('adds a tag for each part between commas, in lowercase and each once', () => {
+    expect(addTags(['safari'], ' iOS, Safari,, Dark mode ')).toEqual(['safari', 'ios', 'dark mode']);
   });
 
   it('counts a bug as broken until its fix is in', () => {

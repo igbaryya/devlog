@@ -1,10 +1,8 @@
-import { useState, type KeyboardEvent } from 'react';
 import { Folder } from 'lucide-react';
-import { Menu, MenuItem } from '@/components/Menu';
+import { Menu, MenuInput, MenuItem } from '@/components/Menu';
 import { PriorityIcon, StatusIcon } from '@/components/TaskIcons';
 import type { TaskPriority, TaskStatus } from '@/lib/api';
-import { inputClass, menuTriggerClass } from '@/lib/formClasses';
-import { closePopover } from '@/lib/popover';
+import { menuTriggerClass } from '@/lib/formClasses';
 import { GROUP_MAX_LENGTH, PRIORITIES, priorityLabel, STATUSES, statusLabel } from '@/lib/tasks';
 
 export function StatusMenu({ status, onChange }: { status: TaskStatus; onChange: (status: TaskStatus) => void }) {
@@ -34,33 +32,7 @@ export function GroupMenu({ group, groups, onChange }: { group: string; groups: 
       {groups.map((name) => (
         <MenuItem key={name} selected={name === group} onSelect={() => onChange(name)}>{name}</MenuItem>
       ))}
-      <NewGroup onAdd={onChange} />
+      <MenuInput label="New group" maxLength={GROUP_MAX_LENGTH} onAdd={onChange} />
     </Menu>
-  );
-}
-
-function NewGroup({ onAdd }: { onAdd: (name: string) => void }) {
-  const [name, setName] = useState('');
-
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return;
-    // In the form for a new task, Enter would create the task.
-    event.preventDefault();
-    if (!name.trim()) return;
-    closePopover(event.currentTarget);
-    setName('');
-    onAdd(name.trim());
-  };
-
-  return (
-    <input
-      value={name}
-      onChange={(e) => setName(e.target.value)}
-      onKeyDown={onKeyDown}
-      placeholder="New group"
-      aria-label="New group"
-      maxLength={GROUP_MAX_LENGTH}
-      className={`${inputClass} mt-1`}
-    />
   );
 }

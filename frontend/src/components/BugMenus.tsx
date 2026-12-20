@@ -1,8 +1,9 @@
+import { Tag, X } from 'lucide-react';
 import { BugStatusIcon, SeverityIcon } from '@/components/BugIcons';
-import { Menu, MenuItem } from '@/components/Menu';
+import { Menu, MenuInput, MenuItem } from '@/components/Menu';
 import { StatusIcon } from '@/components/TaskIcons';
 import type { BugSeverity, BugStatus, Task } from '@/lib/api';
-import { BUG_STATUSES, bugStatusLabel, SEVERITIES, severityLabel } from '@/lib/bugs';
+import { addTags, BUG_STATUSES, bugStatusLabel, MAX_TAGS, SEVERITIES, severityLabel, TAG_MAX_LENGTH } from '@/lib/bugs';
 import { menuTriggerClass } from '@/lib/formClasses';
 
 export function BugStatusMenu({ status, onChange }: { status: BugStatus; onChange: (status: BugStatus) => void }) {
@@ -45,5 +46,37 @@ export function TaskLinkMenu({ taskId, tasks, onChange }: { taskId: string | nul
         </MenuItem>
       ))}
     </Menu>
+  );
+}
+
+/** A bug's tags, each with a way to take it off, and a menu to add one that other bugs have, or a new one. */
+export function TagMenu({ tags, known, onChange }: { tags: string[]; known: string[]; onChange: (tags: string[]) => void }) {
+  const add = (typed: string) => onChange(addTags(tags, typed));
+  const trigger = (
+    <button aria-label="Add a tag" className={menuTriggerClass}>
+      <Tag size={14} className="shrink-0 text-muted-foreground" />
+      {!tags.length && <span className="text-muted-foreground">Add tag</span>}
+    </button>
+  );
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
+      {tags.map((tag) => (
+        <span key={tag} className="inline-flex items-center gap-0.5 rounded-md bg-muted py-0.5 pr-0.5 pl-1.5 text-xs">
+          {tag}
+          <button type="button" onClick={() => onChange(tags.filter((t) => t !== tag))} aria-label={`Take off the tag ${tag}`} title="Take off the tag" className="rounded p-0.5 text-muted-foreground hover:text-foreground">
+            <X size={11} />
+          </button>
+        </span>
+      ))}
+      {tags.length < MAX_TAGS && (
+        <Menu label="Add a tag" trigger={trigger}>
+          {known.filter((tag) => !tags.includes(tag)).map((tag) => (
+            <MenuItem key={tag} onSelect={() => add(tag)}>{tag}</MenuItem>
+          ))}
+          <MenuInput label="New tag" maxLength={TAG_MAX_LENGTH} onAdd={add} />
+        </Menu>
+      )}
+    </div>
   );
 }

@@ -57,9 +57,11 @@ function findBug(file: BugFile, id: string): Bug {
 // Bugs
 // ---------------------------------------------------------------------------
 
-export async function listBugs(store: Store, slug: string, { status, severity, search }: ListBugsInput = {}): Promise<BugView[]> {
+export async function listBugs(store: Store, slug: string, { status, severity, tag, search }: ListBugsInput = {}): Promise<BugView[]> {
   const { bugs } = await readRecords(store, slug, BUGS);
-  return bugs.filter((bug) => (!status || bug.status === status) && (!severity || bug.severity === severity) && mentions(bug, search)).map(toView);
+  return bugs
+    .filter((bug) => (!status || bug.status === status) && (!severity || bug.severity === severity) && (!tag || bug.tags.includes(tag)) && mentions(bug, search))
+    .map(toView);
 }
 
 export async function getBug(store: Store, slug: string, id: string): Promise<BugDetails> {
@@ -76,7 +78,7 @@ export async function createBug(store: Store, slug: string, input: CreateBugInpu
     const id = bugId(slug, file.next);
     const now = new Date().toISOString();
     const resolved = RESOLVED.includes(fields.status) ? now : null;
-    const bug: Bug = { ...fields, id, created: localDate(), updated: now, resolved, questions: [], nextQuestion: 1, changelog: [], nextChange: 1, extra: {} };
+    const bug: Bug = { ...fields, tags: uniqueTags(fields.tags), id, created: localDate(), updated: now, resolved, questions: [], nextQuestion: 1, changelog: [], nextChange: 1, extra: {} };
     const asked = questions.flatMap((question) => addQuestion(bug, question, actor));
     file.next += 1;
     file.bugs.push(bug);
@@ -97,7 +99,8 @@ async function assertTaskExists(store: Store, slug: string, taskId: string | nul
 }
 
 export async function updateBug(store: Store, slug: string, id: string, input: UpdateBugInput, actor: Actor): Promise<BugView> {
-  const { note, revision, ...patch } = input;
+  const { note, revision, tags, ...fields } = input;
+  const patch = { ...fields, ...(tags && { tags: uniqueTags(tags) }) };
   await assertTaskExists(store, slug, patch.task);
   return changeBugs(store, slug, actor, (file) => {
     const bug = findBug(file, id);
@@ -130,9 +133,19 @@ function describeChanges(bug: Bug, patch: Partial<Bug>): string[] {
     changed('status') && `Moved from ${STATUS_LABEL[bug.status]} to ${STATUS_LABEL[patch.status!]}`,
     changed('severity') && `Changed the severity from ${bug.severity} to ${patch.severity}`,
     changed('task') && (patch.task ? `Linked it to ${patch.task}` : `Unlinked it from ${bug.task}`),
+    ...(patch.tags ? describeTags(bug.tags, patch.tags) : []),
     changed('title') && `Renamed to “${patch.title}”`,
     changed('description') && 'Edited the description',
   ].filter((text) => text !== false);
+}
+
+/** Each tag once, in the order given. */
+const uniqueTags = (tags: string[]) => [...new Set(tags)];
+
+function describeTags(before: string[], after: string[]): string[] {
+  const added = after.filter((tag) => !before.includes(tag));
+  const removed = before.filter((tag) => !after.includes(tag));
+  return [added.length > 0 && `Tagged it ${added.join(', ')}`, removed.length > 0 && `Took off the ${removed.length === 1 ? 'tag' : 'tags'} ${removed.join(', ')}`].filter((text) => text !== false);
 }
 
 export function deleteBug(store: Store, slug: string, id: string, actor: Actor): Promise<{ deleted: string }> {

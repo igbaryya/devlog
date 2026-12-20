@@ -107,9 +107,10 @@ function taskPassages({ id, title, status, priority, created, updated, descripti
   ];
 }
 
-function bugPassages({ id, title, status, severity, created, updated, description, questions, changelog }: BugView): Passage[] {
+function bugPassages({ id, title, status, severity, tags, created, updated, description, questions, changelog }: BugView): Passage[] {
   const document: SearchDocument = { kind: 'bug', id, date: lastChanged(created, updated), task: null, bug: { title, status, severity } };
-  return [...openingPassages(document, title, description), ...questionPassages(document, questions), ...changelogPassages(document, changelog)];
+  const tagged = tags.length ? [toPassage(document, { section: 'Tags', text: tags.join(', ') })] : [];
+  return [...openingPassages(document, title, description), ...tagged, ...questionPassages(document, questions), ...changelogPassages(document, changelog)];
 }
 
 const lastChanged = (created: string, updated: string | null) => (updated ? localDate(new Date(updated)) : created);

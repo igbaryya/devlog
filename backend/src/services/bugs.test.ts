@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createBugSchema } from '../schemas/bugs';
+import { createBugSchema, listBugsSchema, updateBugSchema } from '../schemas/bugs';
 import { createChangelogEntrySchema } from '../schemas/records';
 import { createTaskSchema } from '../schemas/tasks';
 import { bugsFile } from '../storage/paths';
@@ -109,6 +109,24 @@ describe('bugs', () => {
     expect((await listBugs(store, 'devlog', { severity: 'critical' })).map((b) => b.id)).toEqual(['bug_devlog-1']);
     expect((await listBugs(store, 'devlog', { status: 'wont-fix' })).map((b) => b.id)).toEqual(['bug_devlog-2']);
     expect((await listBugs(store, 'devlog', { search: 'FOOTER' })).map((b) => b.id)).toEqual(['bug_devlog-2']);
+  });
+
+  it('tags a bug in lowercase, each tag once, and keeps in its history what was put on or taken off', async () => {
+    await report('Badge shows 0', { tags: ['Safari', 'checkout', 'safari'] });
+    expect((await getBug(store, 'devlog', 'bug_devlog-1')).tags).toEqual(['safari', 'checkout']);
+    expect(() => createBugSchema.parse({ title: 'Comma', tags: ['safari, ios'] })).toThrow('without commas');
+
+    await updateBug(store, 'devlog', 'bug_devlog-1', updateBugSchema.parse({ tags: ['checkout', 'regression', 'ios'] }), agent);
+    await updateBug(store, 'devlog', 'bug_devlog-1', updateBugSchema.parse({ tags: ['ios', 'regression', 'checkout'] }), agent);
+    const { tags, history } = await getBug(store, 'devlog', 'bug_devlog-1');
+    expect(tags).toEqual(['ios', 'regression', 'checkout']);
+    expect(history.map((e) => e.text)).toEqual(['Took off the tag safari', 'Tagged it regression, ios', 'Reported “Badge shows 0”, medium, in Open']);
+  });
+
+  it('lists the bugs with a tag', async () => {
+    await report('Badge shows 0', { tags: ['safari'] });
+    await report('Total is wrong', { tags: ['checkout'] });
+    expect((await listBugs(store, 'devlog', listBugsSchema.parse({ tag: 'Safari' }))).map((b) => b.id)).toEqual(['bug_devlog-1']);
   });
 
   it('shows in what happened lately, apart from the tasks', async () => {

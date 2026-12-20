@@ -10,6 +10,7 @@ const bug = (fields: Partial<Bug> = {}): Bug => ({
   status: 'fixed',
   severity: 'high',
   task: 'DEV-004',
+  tags: [],
   created: '2026-12-19',
   updated: null,
   resolved: null,
@@ -25,7 +26,7 @@ describe('bugs.md', () => {
   it('reads as the documented format', () => {
     const changelog = [{ id: 'bug_devlog-1_c1', date: '2026-12-19', by: 'claude-code', text: 'Typos are corrected', commits: ['acme/web@a1b2c3d'] }];
     const questions = [{ id: 'bug_devlog-1_q1', date: '2026-12-19', by: 'claude-code', text: 'Correct typos in IDs too?', options: ['Yes', 'No: an ID is exact'], recommended: 2, answer: null }];
-    expect(renderBugs('devlog', { next: 2, bugs: [bug({ questions, nextQuestion: 2, changelog, nextChange: 2 })] })).toBe(`---
+    expect(renderBugs('devlog', { next: 2, bugs: [bug({ tags: ['checkout', 'dark mode'], questions, nextQuestion: 2, changelog, nextChange: 2 })] })).toBe(`---
 project: devlog
 next: 2
 ---
@@ -38,6 +39,7 @@ title: Search finds nothing for typos
 status: fixed
 severity: high
 task: DEV-004
+tags: [checkout, dark mode]
 created: 2026-12-19
 next_question: 2
 next_change: 2
@@ -71,6 +73,11 @@ Type "kindel": nothing is found.
     const { next, bugs } = parseBugs(typed, FILE);
     expect(next).toBe(8);
     expect(bugs[0]).toMatchObject({ id: 'bug_my-app-7', status: 'open', severity: 'medium', changelog: [{ id: 'bug_my-app-7_c1', by: 'you', date: null, text: 'Fixed by hand' }] });
+  });
+
+  it('reads tags typed by hand as one word or a list, in lowercase and each once', () => {
+    const typed = '---\nid: bug_devlog-1\ntags: Safari\n---\n\n---\nid: bug_devlog-2\ntags: [iOS, ios, Checkout]\n---\n\n---\nid: bug_devlog-3\n---\n';
+    expect(parseBugs(typed, FILE).bugs.map((b) => b.tags)).toEqual([['safari'], ['ios', 'checkout'], []]);
   });
 
   it('says which bug has a status it does not know', () => {

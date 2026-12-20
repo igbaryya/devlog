@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import { BugStatusMenu, SeverityMenu, TaskLinkMenu } from '@/components/BugMenus';
+import { BugStatusMenu, SeverityMenu, TagMenu, TaskLinkMenu } from '@/components/BugMenus';
 import { ChangelogEditor } from '@/components/ChangelogEditor';
 import { DeleteRecord, DescriptionField, HistoryList, TitleField } from '@/components/RecordFields';
 import { QuestionList } from '@/components/QuestionList';
@@ -13,25 +13,32 @@ import { iconButtonClass } from '@/lib/formClasses';
 import { waitingLabel, waitingQuestions } from '@/lib/questions';
 import { formatDateTime, formatShortDay, timeAgo } from '@/lib/time';
 
-type Props = { bug: Bug | null; tasks: Task[]; actions: BugActions; onClose: () => void };
+type Props = {
+  bug: Bug | null;
+  tasks: Task[];
+  /** The tags of all the bugs, to choose from. */
+  tags: string[];
+  actions: BugActions;
+  onClose: () => void;
+};
 
 /** The open bug, beside the list. */
-export function BugPanel({ bug, tasks, actions, onClose }: Props) {
+export function BugPanel({ bug, tasks, tags, actions, onClose }: Props) {
   return (
     <SidePanel record={bug} label="Bug details" onClose={onClose}>
-      {(shown) => <BugDetails bug={shown} tasks={tasks} actions={actions} onClose={onClose} />}
+      {(shown) => <BugDetails bug={shown} tasks={tasks} tags={tags} actions={actions} onClose={onClose} />}
     </SidePanel>
   );
 }
 
-function BugDetails({ bug, tasks, actions, onClose }: Props & { bug: Bug }) {
+function BugDetails({ bug, tasks, tags, actions, onClose }: Props & { bug: Bug }) {
   const deleted = `“${bug.title}” will be removed from the list. Its history stays, and ${bug.id} won’t be used again. A bug that was dealt with can keep its place as Verified or Won’t Fix.`;
   const waiting = waitingQuestions(bug.questions).length;
   return (
     <PanelLayout id={bug.id} onClose={onClose} tools={<DeleteRecord id={bug.id} label="Delete bug" message={deleted} onDelete={async () => (await actions.remove(bug.id)) && onClose()} />}>
       <div>
         <TitleField text={bug.title} revision={bug.revision} onSave={(title, revision) => actions.update(bug.id, { title, revision })} />
-        <Fields bug={bug} tasks={tasks} actions={actions} />
+        <Fields bug={bug} tasks={tasks} tags={tags} actions={actions} />
       </div>
       {bug.questions.length > 0 && (
         <PanelSection title="Questions" aside={waiting > 0 && waitingLabel(waiting)}>
@@ -56,7 +63,7 @@ function BugDetails({ bug, tasks, actions, onClose }: Props & { bug: Bug }) {
   );
 }
 
-function Fields({ bug, tasks, actions }: { bug: Bug; tasks: Task[]; actions: BugActions }) {
+function Fields({ bug, tasks, tags, actions }: { bug: Bug; tasks: Task[]; tags: string[]; actions: BugActions }) {
   const { project } = useProject();
   return (
     <dl className="mt-4 grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-y-1 text-sm [&>dt]:text-muted-foreground">
@@ -71,6 +78,8 @@ function Fields({ bug, tasks, actions }: { bug: Bug; tasks: Task[]; actions: Bug
           <Link to={`/${project.slug}/tasks?task=${bug.task}`} aria-label={`Open ${bug.task}`} title={`Open ${bug.task}`} className={iconButtonClass}><ArrowUpRight size={15} /></Link>
         )}
       </dd>
+      <dt>Tags</dt>
+      <dd><TagMenu tags={bug.tags} known={tags} onChange={(tags) => actions.update(bug.id, { tags })} /></dd>
       <dt>Reported</dt>
       <dd className="px-2 py-1.5">{formatShortDay(bug.created)}</dd>
       {bug.resolved && (

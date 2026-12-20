@@ -21,12 +21,27 @@ export const bugQuestionIdSchema = z
   .regex(new RegExp(`^${BUG_ID}_q\\d+$`), 'expected a question ID such as bug_devlog-1_q1')
   .describe('Question ID, e.g. bug_devlog-1_q1');
 
+/** As many as a bug can have, each a word or two to filter by. */
+export const MAX_TAGS = 10;
+
+const tag = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1)
+  .max(30)
+  .refine((text) => !/[,\n]/.test(text), 'must be a word or two, without commas');
+
 const bugFields = {
   title: oneLine.describe('What goes wrong, in one line, as someone using it would put it'),
   description: descriptionSchema.describe('In Markdown: how to make it happen, what should happen, what happens instead, and where (page, command, version, error message)'),
   status: z.enum(BUG_STATUSES).describe('open: reported; in-progress: being fixed; fixed: the fix is in, waiting for the developer to check it; verified: the fix is confirmed; wont-fix: it stays as it is'),
   severity: z.enum(BUG_SEVERITIES).describe('critical: data is lost, security, or nothing works; high: a main path is broken; medium: broken, with a way around it; low: cosmetic'),
   task: taskIdSchema.nullable().describe('The task this bug belongs to, when there is one'),
+  tags: z
+    .array(tag)
+    .max(MAX_TAGS)
+    .describe('Words to filter bugs by, such as the area (checkout), the platform (safari) or the kind (regression). Use the tags other bugs have when one fits; the list replaces the tags there are'),
 };
 
 const note = z.string().trim().min(1).max(500).optional().describe("Why this changed, kept in the bug's history. Required when setting status to verified or wont-fix: say what confirmed the fix, or why it stays");
@@ -38,6 +53,7 @@ export const createBugSchema = z.object({
   status: bugFields.status.default('open'),
   severity: bugFields.severity.default('medium'),
   task: bugFields.task.default(null),
+  tags: bugFields.tags.default([]),
   questions: z.array(askQuestionSchema).max(10).default([]).describe('What only the developer can decide about it, asked with it'),
   allowDuplicate: z.boolean().default(false).describe('Report it even though another bug has the same title'),
 });
@@ -47,6 +63,7 @@ export const updateBugSchema = z.object(bugFields).partial().extend({ note, revi
 export const listBugsSchema = z.object({
   status: z.enum(BUG_STATUSES).optional(),
   severity: z.enum(BUG_SEVERITIES).optional(),
+  tag: tag.optional().describe('Only bugs with this tag'),
   search: searchWordsSchema,
 });
 

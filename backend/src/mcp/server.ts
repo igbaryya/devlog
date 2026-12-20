@@ -254,7 +254,7 @@ function registerSubtaskTools(server: McpServer, store: Store, agent: string | n
 function registerBugTools(server: McpServer, store: Store, agent: string | null) {
   server.registerTool(
     'list_bugs',
-    { description: 'List bugs, the oldest first, optionally by status, severity or exact words. get_context has the open ones; to find one by what it is about, use search.', inputSchema: { project, ...listBugsSchema.shape } },
+    { description: 'List bugs, the oldest first, optionally by status, severity, tag or exact words. get_context has the open ones; to find one by what it is about, use search.', inputSchema: { project, ...listBugsSchema.shape } },
     tool(async ({ project: slug, ...filter }: InProject & Record<string, unknown>) => ({ bugs: (await listBugs(store, slug, listBugsSchema.parse(filter))).map(toBugSummary) }))
   );
 

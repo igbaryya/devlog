@@ -27,15 +27,26 @@ export const isClosed = (status: BugStatus) => status === 'verified' || status =
 /** Still broken: reported, or being fixed. */
 export const isBroken = (bug: Bug) => bug.status === 'open' || bug.status === 'in-progress';
 
-export type BugFilter = { search: string; severity: BugSeverity | null };
+/** As the backend takes them: up to 10 a bug, each up to 30 letters. */
+export const MAX_TAGS = 10;
+export const TAG_MAX_LENGTH = 30;
 
-export const NO_BUG_FILTER: BugFilter = { search: '', severity: null };
+/** The tags the bugs have, A to Z. */
+export const tagsIn = (bugs: Bug[]) => [...new Set(bugs.flatMap((bug) => bug.tags))].sort();
 
-export function filterBugs(bugs: Bug[], { search, severity }: BugFilter): Bug[] {
+/** Adds what was typed, a tag for each part between commas, as the backend keeps them: in lowercase, and each once. */
+export const addTags = (tags: string[], typed: string) => [...new Set([...tags, ...typed.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean)])];
+
+export type BugFilter = { search: string; severity: BugSeverity | null; tag: string | null };
+
+export const NO_BUG_FILTER: BugFilter = { search: '', severity: null, tag: null };
+
+export function filterBugs(bugs: Bug[], { search, severity, tag }: BugFilter): Bug[] {
   const matches = wordMatcher(search);
   return bugs.filter((bug) => {
     if (severity && bug.severity !== severity) return false;
-    return matches([bug.id, bug.title, bug.description, bug.task ?? '', ...bug.changelog.flatMap((c) => [c.text, ...c.commits])]);
+    if (tag && !bug.tags.includes(tag)) return false;
+    return matches([bug.id, bug.title, bug.description, bug.task ?? '', ...bug.tags, ...bug.changelog.flatMap((c) => [c.text, ...c.commits])]);
   });
 }
 

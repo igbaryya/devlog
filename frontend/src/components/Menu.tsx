@@ -1,6 +1,7 @@
-import type { ButtonHTMLAttributes, KeyboardEvent, MouseEvent, ReactElement, ReactNode } from 'react';
+import { useState, type ButtonHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { Popover } from '@/components/Popover';
+import { inputClass } from '@/lib/formClasses';
 import { closePopover } from '@/lib/popover';
 
 /** Moves between the items with the arrow keys, round from the last to the first. */
@@ -47,5 +48,32 @@ export function MenuItem({ icon, selected, keepOpen, onSelect, children }: {
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {selected && <Check size={14} className="shrink-0 text-muted-foreground" />}
     </button>
+  );
+}
+
+/** Under the choices, a field for one that isn't there yet, such as a new group: Enter adds what was typed and closes the menu. */
+export function MenuInput({ label, maxLength, onAdd }: { label: string; maxLength: number; onAdd: (name: string) => void }) {
+  const [name, setName] = useState('');
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    // In a form, such as the one for a new task, Enter would send the form.
+    event.preventDefault();
+    if (!name.trim()) return;
+    closePopover(event.currentTarget);
+    setName('');
+    onAdd(name.trim());
+  };
+
+  return (
+    <input
+      value={name}
+      onChange={(e) => setName(e.target.value)}
+      onKeyDown={onKeyDown}
+      placeholder={label}
+      aria-label={label}
+      maxLength={maxLength}
+      className={`${inputClass} mt-1`}
+    />
   );
 }

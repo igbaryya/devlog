@@ -14,6 +14,8 @@ export interface Bug {
   severity: BugSeverity;
   /** The task it belongs to, when there is one. */
   task: string | null;
+  /** Lowercase words to filter by, in the order they were given. */
+  tags: string[];
   created: string;
   updated: string | null;
   /** When it was fixed or set to stay as it is. Null while that still has to happen. */
@@ -45,7 +47,7 @@ export function parseBugs(text: string, file: string): BugFile {
 }
 
 function toBug(data: Metadata, body: string, file: string): Bug {
-  const { id, title, status, severity, task, created, updated, resolved, next_question, next_change, ...extra } = data;
+  const { id, title, status, severity, task, tags, created, updated, resolved, next_question, next_change, ...extra } = data;
   const bugId = String(id);
   const log = takeChangelog(body.split('\n'), bugId, next_change);
   const asked = takeQuestions(log.before, bugId, next_question);
@@ -57,6 +59,7 @@ function toBug(data: Metadata, body: string, file: string): Bug {
     status: oneOf(BUG_STATUSES, status ?? 'open', `${bugId} has the status`, file),
     severity: oneOf(BUG_SEVERITIES, severity ?? 'medium', `${bugId} has the severity`, file),
     task: task ? String(task) : null,
+    tags: tagsOf(tags),
     created: String(created ?? ''),
     updated: updated ? String(updated) : null,
     resolved: resolved ? String(resolved) : null,
@@ -68,12 +71,15 @@ function toBug(data: Metadata, body: string, file: string): Bug {
   };
 }
 
+/** Tags as typed into the file by hand: one, a list, or none; lowercase like those DevLog writes. */
+const tagsOf = (tags: unknown): string[] => [...new Set((Array.isArray(tags) ? tags : [tags ?? '']).map((tag) => String(tag).trim().toLowerCase()).filter(Boolean))];
+
 export function renderBugs(project: string, { next, bugs }: BugFile): string {
   return renderFile({ project, next }, '# Bugs', bugs.map(renderBug));
 }
 
 function renderBug(bug: Bug): string {
-  const { id, title, status, severity, task, created, updated, resolved, nextQuestion, nextChange, extra } = bug;
-  const metadata = { id, title, status, severity, task, created, updated, resolved, next_question: countOf(nextQuestion), next_change: countOf(nextChange), ...extra };
+  const { id, title, status, severity, task, tags, created, updated, resolved, nextQuestion, nextChange, extra } = bug;
+  const metadata = { id, title, status, severity, task, tags: tags.length ? tags : null, created, updated, resolved, next_question: countOf(nextQuestion), next_change: countOf(nextChange), ...extra };
   return renderRecord(metadata, bug, [renderQuestions(bug), renderChangelog(bug)]);
 }

@@ -119,6 +119,8 @@ export type Bug = {
   severity: BugSeverity;
   /** The task it belongs to, when there is one. */
   task: string | null;
+  /** Lowercase words to filter by. */
+  tags: string[];
   created: string;
   updated: string | null;
   /** When it was fixed or set to stay as it is. Null while that still has to happen. */
@@ -132,8 +134,8 @@ export type Bug = {
 
 export type BugEvent = { at: string; bugId: string; actor: string; text: string };
 export type BugDetails = Bug & { history: BugEvent[] };
-export type BugInput = Pick<Bug, 'title'> & Partial<Pick<Bug, 'description' | 'status' | 'severity' | 'task'>>;
-export type BugPatch = Partial<Pick<Bug, 'title' | 'description' | 'status' | 'severity' | 'task' | 'revision'>>;
+export type BugInput = Pick<Bug, 'title'> & Partial<Pick<Bug, 'description' | 'status' | 'severity' | 'task' | 'tags'>>;
+export type BugPatch = Partial<Pick<Bug, 'title' | 'description' | 'status' | 'severity' | 'task' | 'tags' | 'revision'>>;
 
 export type Activity = { at: string; actor: string; text: string; taskId: string | null; bugId: string | null; date: string | null };
 

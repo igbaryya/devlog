@@ -64,7 +64,7 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its changelog and history |
 | `create_task` / `update_task` / `delete_task` | Tasks, and the group each is in |
 | `create_subtask` / `update_subtask` / `delete_subtask` | Subtasks |
-| `list_bugs` / `get_bug` | Bugs by status, severity or exact words; one bug with its changelog and history |
+| `list_bugs` / `get_bug` | Bugs by status, severity, tag or exact words; one bug with its changelog and history |
 | `report_bug` / `update_bug` / `delete_bug` | Bugs an agent found and didn't fix, and how far each is |
 | `create_changelog_entry` / `update_changelog_entry` / `delete_changelog_entry` | What changed for a task, or what fixed a bug, with its commits |
 | `ask_question` / `update_question` / `delete_question` | Ask you what only you can decide, on its task or bug; pass on an answer you gave in the session |
@@ -159,6 +159,9 @@ a bug and ⌘F goes to the search.
 - **Agents report what they find.** A bug an agent comes across and doesn't fix, it reports, unless it is already open. A fix
   goes into the bug's changelog with its commits.
 - **A bug can name the task it belongs to**, and opens it from there.
+- **Tags** are free words to filter by, such as `checkout`, `safari` or `regression`: up to 10 a bug, in lowercase. You add
+  them in the bug, agents as they report or update it. A tag on a row shows only the bugs that have it, and **Filter** has
+  them all. In `bugs.md` they are the bug's `tags`.
 - IDs are the project's slug and a number: `bug_shop-1`. The sidebar counts the bugs still open or being fixed.
 
 ## Questions
