@@ -6,9 +6,10 @@ import type { Actor } from '../utils/actor';
 import { localDate } from '../utils/dates';
 import { badRequest, conflict, notFound } from '../utils/errors';
 import { readHistory, TASK_HISTORY } from './history';
+import { assertReleaseExists } from './milestones';
 import { taskPrefix } from './projects';
 import {
-  addChange, addQuestion, assertFreshText, changeRecords, editChange, editQuestion, mentions, readRecords, removeChange, removeQuestion, revisionOf, sameTitle, touch, withNote,
+  addChange, addQuestion, assertFreshText, changeRecords, editChange, editQuestion, mentions, outOfReleases, readRecords, removeChange, removeQuestion, revisionOf, sameTitle, touch, withNote,
   type Change, type RecordFile,
 } from './records';
 import { parseTasks, renderTasks, subtaskId, type Subtask, type Task, type TaskFile } from './tasksText';
@@ -69,8 +70,9 @@ export async function getTask(store: Store, slug: string, id: string): Promise<T
   return { ...toView(task), history: history.filter((event) => event.id === id).map(({ id: taskId, ...event }) => ({ ...event, taskId })) };
 }
 
-export function createTask(store: Store, slug: string, input: CreateTaskInput, actor: Actor): Promise<TaskView> {
+export async function createTask(store: Store, slug: string, input: CreateTaskInput, actor: Actor): Promise<TaskView> {
   const { subtasks, questions, allowDuplicate, ...fields } = input;
+  await assertReleaseExists(store, slug, fields.release);
   return changeTasks(store, slug, actor, (file) => {
     if (!allowDuplicate) assertNotDuplicate(file, fields.title);
     const id = `${taskPrefix(slug)}-${String(file.next).padStart(3, '0')}`;
@@ -102,8 +104,9 @@ function assertNotDuplicate(file: TaskFile, title: string) {
   if (twin) throw conflict(`${twin.id} (${STATUS_LABEL[twin.status]}) has the same title. Update or reopen it, or set allowDuplicate if this really is separate work`);
 }
 
-export function updateTask(store: Store, slug: string, id: string, input: UpdateTaskInput, actor: Actor): Promise<TaskView> {
+export async function updateTask(store: Store, slug: string, id: string, input: UpdateTaskInput, actor: Actor): Promise<TaskView> {
   const { beforeId, note, revision, ...patch } = input;
+  await assertReleaseExists(store, slug, patch.release);
   return changeTasks(store, slug, actor, (file) => {
     const task = findTask(file, id);
     assertFreshText(task, patch, revision, actor, 'get_task');
@@ -130,6 +133,7 @@ function describeChanges(task: Task, patch: Partial<Task>): string[] {
     changed('title') && `Renamed to “${patch.title}”`,
     changed('description') && 'Edited the description',
     changed('due') && (patch.due ? `Set the due date to ${patch.due}` : 'Removed the due date'),
+    changed('release') && (patch.release ? `Put it in the release ${patch.release}` : `Took it out of the release ${task.release}`),
   ].filter((text) => text !== false);
 }
 
@@ -172,6 +176,10 @@ export function renameGroup(store: Store, slug: string, { group, name }: RenameG
     return { result: { group: renamed } };
   });
 }
+
+/** Takes the tasks out of releases that were deleted (records.outOfReleases), and answers which they were. */
+export const leaveReleases = (store: Store, slug: string, releaseIds: string[], actor: Actor): Promise<string[]> =>
+  changeTasks(store, slug, actor, (file) => ({ result: outOfReleases(file.tasks, releaseIds) }));
 
 // ---------------------------------------------------------------------------
 // What a task holds

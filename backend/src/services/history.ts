@@ -1,15 +1,16 @@
-import { bugHistoryFile, historyFile } from '../storage/paths';
+import { bugHistoryFile, historyFile, milestoneHistoryFile } from '../storage/paths';
 import type { Store } from '../storage/store';
 import type { Actor } from '../utils/actor';
 
-/** What happened to tasks or to bugs: one line per change, oldest first, appended to and never rewritten. */
+/** What happened to tasks, to bugs or to milestones and their releases: one line per change, oldest first, appended to and never rewritten. */
 
 export type HistoryLog = { file: (slug: string) => string; title: string };
 
 export const TASK_HISTORY: HistoryLog = { file: historyFile, title: 'Task history' };
 export const BUG_HISTORY: HistoryLog = { file: bugHistoryFile, title: 'Bug history' };
+export const MILESTONE_HISTORY: HistoryLog = { file: milestoneHistoryFile, title: 'Milestone history' };
 
-/** `id` is the task or bug the change was made to. */
+/** `id` is the task, bug, milestone or release the change was made to. */
 export interface HistoryEvent {
   at: string;
   id: string;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateSchema } from './journal';
+import { releaseIdSchema } from './milestones';
 import { projectParamsSchema } from './projects';
 import { askQuestionSchema, descriptionSchema, oneLine, searchWordsSchema } from './records';
 
@@ -23,6 +24,7 @@ const taskFields = {
   priority: z.enum(TASK_PRIORITIES),
   group: groupName.describe(`The group the task is listed under, such as a feature or a release. Use a group other tasks are in when one fits, by the same name; a new name makes a new group. "${DEFAULT_GROUP}" is for tasks that belong to none`),
   due: dateSchema.nullable(),
+  release: releaseIdSchema.nullable().describe("The release it ships in, from get_context's milestones. Null for none"),
 };
 
 const note = z.string().trim().min(1).max(500).optional().describe('Why this changed, kept in the task history. Required when setting status to done: say what confirmed the work is finished');
@@ -35,6 +37,7 @@ export const createTaskSchema = z.object({
   priority: taskFields.priority.default('medium'),
   group: taskFields.group.default(DEFAULT_GROUP),
   due: taskFields.due.default(null),
+  release: taskFields.release.default(null),
   subtasks: z.array(oneLine).max(50).default([]).describe('Titles of subtasks to create with it'),
   questions: z.array(askQuestionSchema).max(10).default([]).describe('What only the developer can decide before or during the work, asked with it'),
   allowDuplicate: z.boolean().default(false).describe('Create it even though another task has the same title'),

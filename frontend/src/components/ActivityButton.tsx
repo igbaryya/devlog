@@ -7,6 +7,7 @@ import { LoadError } from '@/components/Skeleton';
 import { useApi } from '@/hooks/useApi';
 import { useProject } from '@/hooks/useProject';
 import { api, type Activity } from '@/lib/api';
+import { releasePath } from '@/lib/milestones';
 import { closePopover } from '@/lib/popover';
 import { actorLabel } from '@/lib/tasks';
 import { formatDateTime, formatShortDay, timeAgo } from '@/lib/time';
@@ -38,10 +39,12 @@ function RecentActivity({ opening }: { opening: number }) {
   );
 }
 
-/** Where something that happened is: on its task, its bug, or its day. */
-function activityLink(slug: string, { taskId, bugId, date }: Activity): string {
+/** Where something that happened is: on its task, its bug, its release or milestone, or its day. A release deleted since has no milestone. */
+function activityLink(slug: string, { taskId, bugId, milestoneId, releaseId, date }: Activity): string {
   if (taskId) return `/${slug}/tasks?task=${taskId}`;
   if (bugId) return `/${slug}/bugs?bug=${bugId}`;
+  if (milestoneId) return releaseId ? releasePath(slug, milestoneId, releaseId) : `/${slug}/milestones/${milestoneId}`;
+  if (releaseId) return `/${slug}/milestones`;
   return `/${slug}/journal/${date}`;
 }
 
@@ -54,7 +57,7 @@ function ActivityLink({ slug, event }: { slug: string; event: Activity }) {
     >
       <span className="block leading-snug break-words">{event.text}</span>
       <span className="mt-1 flex items-baseline gap-2 text-xs text-muted-foreground" title={formatDateTime(event.at)}>
-        <span className="font-mono text-[11px]">{event.taskId ?? event.bugId ?? formatShortDay(event.date!)}</span>
+        <span className="font-mono text-[11px]">{event.taskId ?? event.bugId ?? event.releaseId ?? event.milestoneId ?? formatShortDay(event.date!)}</span>
         {actorLabel(event.actor)}, {timeAgo(event.at)}
       </span>
     </Link>

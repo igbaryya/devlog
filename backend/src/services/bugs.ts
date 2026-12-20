@@ -6,8 +6,9 @@ import type { Actor } from '../utils/actor';
 import { localDate } from '../utils/dates';
 import { badRequest, conflict, notFound } from '../utils/errors';
 import { BUG_HISTORY, readHistory } from './history';
+import { assertReleaseExists } from './milestones';
 import {
-  addChange, addQuestion, assertFreshText, changeRecords, editChange, editQuestion, mentions, readRecords, removeChange, removeQuestion, revisionOf, sameTitle, touch, withNote,
+  addChange, addQuestion, assertFreshText, changeRecords, editChange, editQuestion, mentions, outOfReleases, readRecords, removeChange, removeQuestion, revisionOf, sameTitle, touch, withNote,
   type Change, type RecordFile,
 } from './records';
 import { bugId, parseBugs, renderBugs, type Bug, type BugFile } from './bugsText';
@@ -72,7 +73,7 @@ export async function getBug(store: Store, slug: string, id: string): Promise<Bu
 
 export async function createBug(store: Store, slug: string, input: CreateBugInput, actor: Actor): Promise<BugView> {
   const { questions, allowDuplicate, ...fields } = input;
-  await assertTaskExists(store, slug, fields.task);
+  await Promise.all([assertTaskExists(store, slug, fields.task), assertReleaseExists(store, slug, fields.release)]);
   return changeBugs(store, slug, actor, (file) => {
     if (!allowDuplicate) assertNotDuplicate(file, fields.title);
     const id = bugId(slug, file.next);
@@ -101,7 +102,7 @@ async function assertTaskExists(store: Store, slug: string, taskId: string | nul
 export async function updateBug(store: Store, slug: string, id: string, input: UpdateBugInput, actor: Actor): Promise<BugView> {
   const { note, revision, tags, ...fields } = input;
   const patch = { ...fields, ...(tags && { tags: uniqueTags(tags) }) };
-  await assertTaskExists(store, slug, patch.task);
+  await Promise.all([assertTaskExists(store, slug, patch.task), assertReleaseExists(store, slug, patch.release)]);
   return changeBugs(store, slug, actor, (file) => {
     const bug = findBug(file, id);
     assertFreshText(bug, patch, revision, actor, 'get_bug');
@@ -133,6 +134,7 @@ function describeChanges(bug: Bug, patch: Partial<Bug>): string[] {
     changed('status') && `Moved from ${STATUS_LABEL[bug.status]} to ${STATUS_LABEL[patch.status!]}`,
     changed('severity') && `Changed the severity from ${bug.severity} to ${patch.severity}`,
     changed('task') && (patch.task ? `Linked it to ${patch.task}` : `Unlinked it from ${bug.task}`),
+    changed('release') && (patch.release ? `Put it in the release ${patch.release}` : `Took it out of the release ${bug.release}`),
     ...(patch.tags ? describeTags(bug.tags, patch.tags) : []),
     changed('title') && `Renamed to “${patch.title}”`,
     changed('description') && 'Edited the description',
@@ -147,6 +149,10 @@ function describeTags(before: string[], after: string[]): string[] {
   const removed = before.filter((tag) => !after.includes(tag));
   return [added.length > 0 && `Tagged it ${added.join(', ')}`, removed.length > 0 && `Took off the ${removed.length === 1 ? 'tag' : 'tags'} ${removed.join(', ')}`].filter((text) => text !== false);
 }
+
+/** Takes the bugs out of releases that were deleted (records.outOfReleases), and answers which they were. */
+export const leaveReleases = (store: Store, slug: string, releaseIds: string[], actor: Actor): Promise<string[]> =>
+  changeBugs(store, slug, actor, (file) => ({ result: outOfReleases(file.bugs, releaseIds) }));
 
 export function deleteBug(store: Store, slug: string, id: string, actor: Actor): Promise<{ deleted: string }> {
   return changeBugs(store, slug, actor, (file) => {

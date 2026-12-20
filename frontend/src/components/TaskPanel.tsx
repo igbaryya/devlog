@@ -1,6 +1,7 @@
 import { ChangelogEditor } from '@/components/ChangelogEditor';
 import { DeleteRecord, DescriptionField, HistoryList, TitleField } from '@/components/RecordFields';
 import { QuestionList } from '@/components/QuestionList';
+import { ReleaseField } from '@/components/ReleaseMenus';
 import { PanelLayout, PanelSection, SidePanel } from '@/components/SidePanel';
 import { SubtaskList } from '@/components/SubtaskList';
 import { GroupMenu, PriorityMenu, StatusMenu } from '@/components/TaskMenus';
@@ -70,6 +71,8 @@ function Fields({ task, groups, actions }: { task: Task; groups: string[]; actio
       <dd><PriorityMenu priority={task.priority} onChange={(priority) => actions.update(task.id, { priority })} /></dd>
       <dt>Group</dt>
       <dd><GroupMenu group={task.group} groups={groups} onChange={(group) => actions.update(task.id, { group })} /></dd>
+      <dt>Release</dt>
+      <dd><ReleaseField releaseId={task.release} onChange={(release) => actions.update(task.id, { release })} /></dd>
       <dt>Due</dt>
       <dd>
         <input

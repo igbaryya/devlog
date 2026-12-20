@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { releaseIdSchema } from './milestones';
 import { projectParamsSchema } from './projects';
 import { askQuestionSchema, descriptionSchema, oneLine, searchWordsSchema } from './records';
 import { taskIdSchema } from './tasks';
@@ -38,6 +39,7 @@ const bugFields = {
   status: z.enum(BUG_STATUSES).describe('open: reported; in-progress: being fixed; fixed: the fix is in, waiting for the developer to check it; verified: the fix is confirmed; wont-fix: it stays as it is'),
   severity: z.enum(BUG_SEVERITIES).describe('critical: data is lost, security, or nothing works; high: a main path is broken; medium: broken, with a way around it; low: cosmetic'),
   task: taskIdSchema.nullable().describe('The task this bug belongs to, when there is one'),
+  release: releaseIdSchema.nullable().describe("The release its fix ships in, from get_context's milestones. Null for none"),
   tags: z
     .array(tag)
     .max(MAX_TAGS)
@@ -53,6 +55,7 @@ export const createBugSchema = z.object({
   status: bugFields.status.default('open'),
   severity: bugFields.severity.default('medium'),
   task: bugFields.task.default(null),
+  release: bugFields.release.default(null),
   tags: bugFields.tags.default([]),
   questions: z.array(askQuestionSchema).max(10).default([]).describe('What only the developer can decide about it, asked with it'),
   allowDuplicate: z.boolean().default(false).describe('Report it even though another bug has the same title'),

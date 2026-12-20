@@ -13,3 +13,5 @@ export const tasksFile = (slug: string) => `${projectDir(slug)}/tasks/tasks.md`;
 export const historyFile = (slug: string) => `${projectDir(slug)}/tasks/history.md`;
 export const bugsFile = (slug: string) => `${projectDir(slug)}/bugs/bugs.md`;
 export const bugHistoryFile = (slug: string) => `${projectDir(slug)}/bugs/history.md`;
+export const milestonesFile = (slug: string) => `${projectDir(slug)}/milestones/milestones.md`;
+export const milestoneHistoryFile = (slug: string) => `${projectDir(slug)}/milestones/history.md`;

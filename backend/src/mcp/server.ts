@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z, ZodError } from 'zod';
 import { bugChangelogEntryIdSchema, bugIdSchema, bugQuestionIdSchema, createBugSchema, listBugsSchema, updateBugSchema } from '../schemas/bugs';
 import { agentJournalSchema, dateSchema } from '../schemas/journal';
+import { createMilestoneSchema, createReleaseSchema, milestoneIdSchema, releaseIdSchema, updateMilestoneSchema, updateReleaseSchema } from '../schemas/milestones';
 import { agentNamesSchema, slugSchema } from '../schemas/projects';
 import { askQuestionSchema, createChangelogEntrySchema, updateChangelogEntrySchema, updateQuestionSchema } from '../schemas/records';
 import { searchSchema } from '../schemas/search';
@@ -33,7 +34,9 @@ import {
 } from '../services/bugs';
 import { getContext } from '../services/context';
 import { getEntryForAgent, writeEntryAsAgent } from '../services/journal';
+import { createMilestone, createRelease, listMilestones, toMilestoneSummary, updateMilestone, updateRelease } from '../services/milestones';
 import { listProjects, matchProject } from '../services/projects';
+import { deleteMilestone, deleteRelease, getMilestoneWithWork } from '../services/releaseWork';
 import { search, type SearchResult, type SearchResults } from '../services/search';
 import {
   askQuestion,
@@ -74,6 +77,8 @@ const project = slugSchema.describe('Project slug, from list_projects');
 const taskShape = { project, id: taskIdSchema };
 const subtaskShape = { project, taskId: taskIdSchema, id: subtaskIdSchema };
 const bugShape = { project, id: bugIdSchema };
+const milestoneShape = { project, id: milestoneIdSchema };
+const releaseShape = { project, id: releaseIdSchema };
 /** A changelog belongs to a task, or to a bug: one of the two IDs. */
 const changelogOwner = { taskId: taskIdSchema.optional().describe('The task it was changed for'), bugId: bugIdSchema.optional().describe('Or the bug it fixed') };
 const changelogShape = { project, ...changelogOwner, id: z.string().describe('Changelog entry ID, e.g. DEV-001_c1 or bug_devlog-1_c1') };
@@ -110,6 +115,7 @@ export function buildMcpServer(store: Store, agent: string | null): McpServer {
   registerTaskTools(server, store, agent);
   registerSubtaskTools(server, store, agent);
   registerBugTools(server, store, agent);
+  registerMilestoneTools(server, store, agent);
   registerChangelogTools(server, store, agent);
   registerQuestionTools(server, store, agent);
   return server;
@@ -132,7 +138,7 @@ function registerReadTools(server: McpServer, store: Store) {
     'get_context',
     {
       description:
-        "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, tasks finished in the last week, and open bugs (fixed ones wait for the developer's check), each with its questions: act on the answers, and don't ask again what still waits. `summariesWanted` lists the days the developer flagged as too long: read each with get_journal and send its summary with write_journal. `checkIn` is the developer's own plan for today and, by the evening, how they felt it went (satisfaction 1 to 5): let it tell you what the day was for, but it is theirs, so don't copy it into the journal or count a plan as done.",
+        "Read this before writing: today's journal entry (null when there is none yet), the entry before it, open tasks, tasks finished in the last week, and open bugs (fixed ones wait for the developer's check), each with its questions: act on the answers, and don't ask again what still waits. `milestones` are where the work is going: each goal not reached yet, with its releases, which tasks and bugs ship in. `summariesWanted` lists the days the developer flagged as too long: read each with get_journal and send its summary with write_journal. `checkIn` is the developer's own plan for today and, by the evening, how they felt it went (satisfaction 1 to 5): let it tell you what the day was for, but it is theirs, so don't copy it into the journal or count a plan as done.",
       inputSchema: { project },
     },
     tool(async ({ project: slug }: InProject) => ({ ...(await getContext(store, slug)) }))
@@ -292,6 +298,84 @@ function registerBugTools(server: McpServer, store: Store, agent: string | null)
     'delete_bug',
     { description: 'Delete a bug reported by mistake or twice. A bug that was dealt with gets a status instead. The ID is never used again.', inputSchema: bugShape },
     tool(async ({ project: slug, id }: InProject & { id: string }) => deleteBug(store, slug, id, agentActor(agent)))
+  );
+}
+
+function registerMilestoneTools(server: McpServer, store: Store, agent: string | null) {
+  server.registerTool(
+    'list_milestones',
+    {
+      description:
+        'Every milestone with its goal and its releases: the window of each, the version it ships as in production, and whether it is live. get_context has the ones not reached yet. Release notes and what ships in each release are in get_milestone.',
+      inputSchema: { project },
+    },
+    tool(async ({ project: slug }: InProject) => ({ milestones: (await listMilestones(store, slug)).map(toMilestoneSummary) }))
+  );
+
+  server.registerTool(
+    'get_milestone',
+    { description: 'One milestone with its goal, its releases with their notes and the tasks and bugs in each, the journal days attached to it, revisions and history.', inputSchema: milestoneShape },
+    tool(async ({ project: slug, id }: InProject & { id: string }) => ({ milestone: await getMilestoneWithWork(store, slug, id) }))
+  );
+
+  server.registerTool(
+    'create_milestone',
+    {
+      description:
+        'Create a milestone the developer asked for: where the work is going. Its goal says what is true once it is reached; the steps there are its releases (create_release). DevLog assigns the ID (ms_<project>-<number>). Refused when one with the same title exists, unless allowDuplicate is set.',
+      inputSchema: { project, ...createMilestoneSchema.shape },
+    },
+    tool(async ({ project: slug, ...input }: InProject & Record<string, unknown>) => ({
+      milestone: await createMilestone(store, slug, createMilestoneSchema.parse(input), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'update_milestone',
+    {
+      description:
+        "Change a milestone's title or goal, with the revision you read; keep what the developer wrote there. Or attach journal days to it: journal is the complete new list. A day belongs to it when its entry is about this milestone, such as a decision on it.",
+      inputSchema: { ...milestoneShape, ...updateMilestoneSchema.shape },
+    },
+    tool(async ({ project: slug, id, ...patch }: InProject & { id: string } & Record<string, unknown>) => ({
+      milestone: await updateMilestone(store, slug, id, updateMilestoneSchema.parse(patch), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'delete_milestone',
+    { description: 'Delete a milestone created by mistake, with its releases. Their tasks and bugs stay, in no release. The IDs are never used again.', inputSchema: milestoneShape },
+    tool(async ({ project: slug, id }: InProject & { id: string }) => deleteMilestone(store, slug, id, agentActor(agent)))
+  );
+
+  server.registerTool(
+    'create_release',
+    {
+      description:
+        'Add a release to a milestone: one step toward its goal, with its window and, once known, the version it ships as in production. DevLog assigns the ID (rel_<project>-<number>). Put tasks and bugs in it with release on update_task and update_bug.',
+      inputSchema: { project, ...createReleaseSchema.shape },
+    },
+    tool(async ({ project: slug, ...input }: InProject & Record<string, unknown>) => ({
+      release: await createRelease(store, slug, createReleaseSchema.parse(input), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'update_release',
+    {
+      description:
+        "Change a release, or move it to another milestone. Status follows production: in-progress while it is built, live only once it is in production (note says what confirmed it). When it goes live, write its notes from what its tasks and bugs changed (get_milestone lists them), for the people who use it. Changing the title or notes needs the revision you read; keep what the developer wrote there.",
+      inputSchema: { ...releaseShape, ...updateReleaseSchema.shape },
+    },
+    tool(async ({ project: slug, id, ...patch }: InProject & { id: string } & Record<string, unknown>) => ({
+      release: await updateRelease(store, slug, id, updateReleaseSchema.parse(patch), agentActor(agent)),
+    }))
+  );
+
+  server.registerTool(
+    'delete_release',
+    { description: 'Delete a release created by mistake. Its tasks and bugs stay, in no release. The ID is never used again.', inputSchema: releaseShape },
+    tool(async ({ project: slug, id }: InProject & { id: string }) => deleteRelease(store, slug, id, agentActor(agent)))
   );
 }
 

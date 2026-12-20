@@ -4,6 +4,7 @@ import { isOpenBug, listBugs, toBugSummary, type BugSummary } from './bugs';
 import { daysAgo, localDate } from '../utils/dates';
 import { getCheckIn, type CheckIn } from './checkIns';
 import { daysWantingSummary, getEntryForAgent, latestEntry, type AgentJournalEntry, type JournalEntry } from './journal';
+import { isReached, listMilestones, toMilestoneSummary, type MilestoneSummary } from './milestones';
 import { recentlyDone } from './overview';
 import { getProject, type Project } from './projects';
 import { listTasks, toSummary, type TaskSummary } from './tasks';
@@ -24,11 +25,13 @@ export interface AgentContext {
   recentlyDone: TaskSummary[];
   /** Reported, being fixed, or fixed and waiting for the developer's check. */
   openBugs: BugSummary[];
+  /** Where the work is going: the milestones whose goal isn't reached, each with its releases. */
+  milestones: MilestoneSummary[];
 }
 
 export async function getContext(store: Store, slug: string): Promise<AgentContext> {
   const today = localDate();
-  const [project, journal, previousEntry, summariesWanted, checkIn, tasks, bugs] = await Promise.all([
+  const [project, journal, previousEntry, summariesWanted, checkIn, tasks, bugs, milestones] = await Promise.all([
     getProject(store, slug),
     getEntryForAgent(store, slug, today),
     latestEntry(store, slug, today),
@@ -36,6 +39,7 @@ export async function getContext(store: Store, slug: string): Promise<AgentConte
     getCheckIn(store, slug, today),
     listTasks(store, slug, listTasksSchema.parse({})),
     listBugs(store, slug),
+    listMilestones(store, slug),
   ]);
   return {
     today,
@@ -47,5 +51,6 @@ export async function getContext(store: Store, slug: string): Promise<AgentConte
     openTasks: tasks.filter((task) => task.status !== 'done').map(toSummary),
     recentlyDone: recentlyDone(tasks, daysAgo(DONE_WINDOW_DAYS).toISOString()).map(toSummary),
     openBugs: bugs.filter(isOpenBug).map(toBugSummary),
+    milestones: milestones.filter((milestone) => !isReached(milestone)).map(toMilestoneSummary),
   };
 }

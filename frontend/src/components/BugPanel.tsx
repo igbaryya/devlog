@@ -4,6 +4,7 @@ import { BugStatusMenu, SeverityMenu, TagMenu, TaskLinkMenu } from '@/components
 import { ChangelogEditor } from '@/components/ChangelogEditor';
 import { DeleteRecord, DescriptionField, HistoryList, TitleField } from '@/components/RecordFields';
 import { QuestionList } from '@/components/QuestionList';
+import { ReleaseField } from '@/components/ReleaseMenus';
 import { PanelLayout, PanelSection, SidePanel } from '@/components/SidePanel';
 import { useApi } from '@/hooks/useApi';
 import type { BugActions } from '@/hooks/useBugs';
@@ -78,6 +79,8 @@ function Fields({ bug, tasks, tags, actions }: { bug: Bug; tasks: Task[]; tags: 
           <Link to={`/${project.slug}/tasks?task=${bug.task}`} aria-label={`Open ${bug.task}`} title={`Open ${bug.task}`} className={iconButtonClass}><ArrowUpRight size={15} /></Link>
         )}
       </dd>
+      <dt>Release</dt>
+      <dd><ReleaseField releaseId={bug.release} onChange={(release) => actions.update(bug.id, { release })} /></dd>
       <dt>Tags</dt>
       <dd><TagMenu tags={bug.tags} known={tags} onChange={(tags) => actions.update(bug.id, { tags })} /></dd>
       <dt>Reported</dt>

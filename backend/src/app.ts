@@ -6,6 +6,7 @@ import { eventsRoutes } from './routes/events';
 import { hooksRoutes } from './routes/hooks';
 import { journalRoutes } from './routes/journal';
 import { mcpRoutes } from './routes/mcp';
+import { milestonesRoutes } from './routes/milestones';
 import { projectsRoutes } from './routes/projects';
 import { searchRoutes } from './routes/search';
 import { settingsRoutes } from './routes/settings';
@@ -27,6 +28,7 @@ export async function buildApp({ dataDir, ...opts }: FastifyServerOptions & { da
   await app.register(checkInsRoutes, { prefix: '/api' });
   await app.register(tasksRoutes, { prefix: '/api' });
   await app.register(bugsRoutes, { prefix: '/api' });
+  await app.register(milestonesRoutes, { prefix: '/api' });
   await app.register(searchRoutes, { prefix: '/api' });
   await app.register(eventsRoutes, { prefix: '/api' });
   await app.register(settingsRoutes, { prefix: '/api' });

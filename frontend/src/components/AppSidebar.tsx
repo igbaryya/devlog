@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Bug, GitCommitHorizontal, Home, ListTodo, Settings } from 'lucide-react';
+import { BookOpen, Bug, GitCommitHorizontal, Home, ListTodo, Milestone, Settings } from 'lucide-react';
 import {
   Button,
   Sidebar,
@@ -34,6 +34,7 @@ const NAV = [
   { section: 'journal', label: 'Journal', icon: BookOpen },
   { section: 'tasks', label: 'Tasks', icon: ListTodo },
   { section: 'bugs', label: 'Bugs', icon: Bug },
+  { section: 'milestones', label: 'Milestones', icon: Milestone },
   { section: 'changelog', label: 'Changelog', icon: GitCommitHorizontal },
 ];
 

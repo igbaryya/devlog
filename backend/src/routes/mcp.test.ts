@@ -193,6 +193,51 @@ describe('MCP endpoint', () => {
     await call('delete_task', { project: 'devlog', id: task.id });
   });
 
+  it('lets an agent plan a milestone in releases, ship work in one, take it live with its notes, and attach the day', async () => {
+    const { milestone } = (await call('create_milestone', { project: 'devlog', title: 'Self-serve checkout', goal: 'A shop owner goes live without us.' })).structuredContent;
+    expect(milestone).toMatchObject({ id: 'ms_devlog-1', releases: [] });
+    const { release } = (await call('create_release', { project: 'devlog', milestone: milestone.id, title: 'Payments', start: '2026-12-15', end: '2026-12-31' })).structuredContent;
+    expect(release).toMatchObject({ id: 'rel_devlog-1', status: 'planned', version: null });
+
+    const { task } = (await call('create_task', { project: 'devlog', title: 'Take card payments', release: release.id })).structuredContent;
+    expect(task.release).toBe(release.id);
+    expect((await call('update_task', { project: 'devlog', id: task.id, release: 'rel_devlog-9' })).content[0].text).toBe('Release rel_devlog-9 not found');
+    expect((await call('get_context', { project: 'devlog' })).structuredContent.milestones).toMatchObject([{ id: milestone.id, goal: 'A shop owner goes live without us.', releases: [{ id: release.id }] }]);
+
+    expect((await call('update_release', { project: 'devlog', id: release.id, status: 'live' })).content[0].text).toContain('what confirmed it is in production');
+    const { revision } = (await call('get_milestone', { project: 'devlog', id: milestone.id })).structuredContent.milestone.releases[0];
+    const live = await call('update_release', { project: 'devlog', id: release.id, status: 'live', version: 'v2.4.0', note: 'The deploy finished', notes: '- Pay by card at checkout', revision });
+    expect(live.structuredContent.release).toMatchObject({ status: 'live', version: 'v2.4.0', live: expect.any(String) });
+
+    await call('update_milestone', { project: 'devlog', id: milestone.id, journal: [localDate()] });
+    const read = (await call('get_milestone', { project: 'devlog', id: milestone.id })).structuredContent.milestone;
+    expect(read).toMatchObject({ journal: [localDate()], releases: [{ notes: '- Pay by card at checkout', tasks: [{ id: task.id, title: 'Take card payments' }], bugs: [] }] });
+    expect(read.history[0]).toMatchObject({ id: milestone.id, actor: 'devlog-test', text: `Attached the journal of ${localDate()}` });
+    expect((await call('get_context', { project: 'devlog' })).structuredContent.milestones).toEqual([]);
+    expect((await call('list_milestones', { project: 'devlog' })).structuredContent.milestones[0].releases[0]).not.toHaveProperty('notes');
+
+    expect((await call('delete_release', { project: 'devlog', id: release.id })).structuredContent).toEqual({ deleted: release.id });
+    expect((await get(`/projects/devlog/tasks/${task.id}`)).release).toBeNull();
+    await call('delete_milestone', { project: 'devlog', id: milestone.id });
+    await call('delete_task', { project: 'devlog', id: task.id });
+  });
+
+  it('keeps milestones and releases for the portal over REST', async () => {
+    const send = (method: 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => app.inject({ method, url: `/api/projects/devlog${url}`, payload, headers: LOCAL_WRITE });
+    const created = await send('POST', '/milestones', { title: 'Teams' });
+    expect(created.statusCode).toBe(201);
+    const { id } = created.json();
+    const release = await send('POST', '/releases', { milestone: id, title: 'Invites', version: 'v3.0.0' });
+    expect(release.statusCode).toBe(201);
+    expect((await send('PATCH', `/releases/${release.json().id}`, { status: 'live' })).json()).toMatchObject({ status: 'live', live: expect.any(String) });
+    expect((await send('PATCH', `/releases/${release.json().id}`, { status: 'shipped' })).statusCode).toBe(400);
+    expect((await send('PATCH', `/milestones/${id}`, { goal: 'Teams share a shop.' })).json()).toMatchObject({ goal: 'Teams share a shop.', releases: [{ title: 'Invites' }] });
+    expect(await get(`/projects/devlog/releases/${release.json().id}`)).toMatchObject({ history: { length: 2 } });
+    expect((await get('/projects/devlog/milestones')).map((m: { id: string }) => m.id)).toEqual([id]);
+    expect((await send('DELETE', `/milestones/${id}`)).json()).toEqual({ deleted: id, releases: [release.json().id] });
+    expect((await app.inject({ method: 'GET', url: `/api/projects/devlog/milestones/${id}` })).statusCode).toBe(404);
+  });
+
   it('finds passages by other words, and reads a name the agent replaced under both', async () => {
     const { revision } = (await call('get_journal', { project: 'devlog' })).structuredContent.entry;
     const written = await call('write_journal', {

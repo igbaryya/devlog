@@ -4,6 +4,7 @@ export type TaskStatus = 'backlog' | 'todo' | 'in-progress' | 'in-review' | 'don
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type BugStatus = 'open' | 'in-progress' | 'fixed' | 'verified' | 'wont-fix';
 export type BugSeverity = 'low' | 'medium' | 'high' | 'critical';
+export type ReleaseStatus = 'planned' | 'in-progress' | 'live';
 
 export type Project = {
   slug: string;
@@ -90,6 +91,8 @@ export type Task = {
   updated: string | null;
   due: string | null;
   completed: string | null;
+  /** The release it ships in, when there is one. */
+  release: string | null;
   subtasks: Subtask[];
   /** In the order they were asked. */
   questions: Question[];
@@ -102,8 +105,8 @@ export type Task = {
 export type TaskEvent = { at: string; taskId: string; actor: string; text: string };
 export type TaskDetails = Task & { history: TaskEvent[] };
 
-export type TaskInput = Pick<Task, 'title'> & Partial<Pick<Task, 'description' | 'status' | 'priority' | 'group' | 'due'>>;
-export type TaskPatch = Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'group' | 'due' | 'revision'>> & {
+export type TaskInput = Pick<Task, 'title'> & Partial<Pick<Task, 'description' | 'status' | 'priority' | 'group' | 'due' | 'release'>>;
+export type TaskPatch = Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'group' | 'due' | 'release' | 'revision'>> & {
   /** Place it before this task, or last when null. */
   beforeId?: string | null;
 };
@@ -119,6 +122,8 @@ export type Bug = {
   severity: BugSeverity;
   /** The task it belongs to, when there is one. */
   task: string | null;
+  /** The release its fix ships in, when there is one. */
+  release: string | null;
   /** Lowercase words to filter by. */
   tags: string[];
   created: string;
@@ -135,9 +140,67 @@ export type Bug = {
 export type BugEvent = { at: string; bugId: string; actor: string; text: string };
 export type BugDetails = Bug & { history: BugEvent[] };
 export type BugInput = Pick<Bug, 'title'> & Partial<Pick<Bug, 'description' | 'status' | 'severity' | 'task' | 'tags'>>;
-export type BugPatch = Partial<Pick<Bug, 'title' | 'description' | 'status' | 'severity' | 'task' | 'tags' | 'revision'>>;
+export type BugPatch = Partial<Pick<Bug, 'title' | 'description' | 'status' | 'severity' | 'task' | 'release' | 'tags' | 'revision'>>;
 
-export type Activity = { at: string; actor: string; text: string; taskId: string | null; bugId: string | null; date: string | null };
+/** One step toward a milestone's goal. */
+export type Release = {
+  /** rel_ and the project's slug, then the number: rel_devlog-4. */
+  id: string;
+  milestone: string;
+  title: string;
+  /** What it is called in production, such as v2.4.0. */
+  version: string | null;
+  status: ReleaseStatus;
+  /** Its window, as YYYY-MM-DD. */
+  start: string | null;
+  end: string | null;
+  /** When it went live. Null while it isn't. */
+  live: string | null;
+  /** Markdown: what is different for the people who use it. */
+  notes: string;
+  created: string;
+  updated: string | null;
+  /** Identifies the title and notes, so an edit of either can't overwrite a newer one. */
+  revision: string;
+};
+
+/** Where the work is going: the goal, and the releases that get there in the order they are planned. */
+export type Milestone = {
+  /** ms_ and the project's slug, then the number: ms_devlog-1. */
+  id: string;
+  title: string;
+  /** Markdown: the end state, once every release is live. */
+  goal: string;
+  /** Journal days that belong to it, oldest first. */
+  journal: string[];
+  created: string;
+  updated: string | null;
+  /** Identifies the title and goal. */
+  revision: string;
+  releases: Release[];
+};
+
+/** `id` is the milestone's, or that of one of its releases. */
+export type MilestoneEvent = { at: string; id: string; actor: string; text: string };
+export type MilestoneDetails = Milestone & { history: MilestoneEvent[] };
+export type ReleaseDetails = Release & { history: MilestoneEvent[] };
+export type MilestoneInput = Pick<Milestone, 'title'> & Partial<Pick<Milestone, 'goal'>>;
+export type MilestonePatch = Partial<Pick<Milestone, 'title' | 'goal' | 'journal' | 'revision'>>;
+export type ReleaseInput = Pick<Release, 'milestone' | 'title'> & Partial<Pick<Release, 'version' | 'status' | 'start' | 'end'>>;
+export type ReleasePatch = Partial<Pick<Release, 'milestone' | 'title' | 'version' | 'status' | 'start' | 'end' | 'notes' | 'revision'>>;
+
+/** What it was about: a task, a bug, a release with its milestone, a milestone, or a day of the journal. */
+export type Activity = {
+  at: string;
+  actor: string;
+  text: string;
+  taskId: string | null;
+  bugId: string | null;
+  /** Null for a release that was deleted since. */
+  milestoneId: string | null;
+  releaseId: string | null;
+  date: string | null;
+};
 
 /** A look back at earlier days, oldest first. The text is Markdown from the journal. */
 export type Memory = { title: string; days: { date: string; text: string }[] };
@@ -255,6 +318,8 @@ const subtasksPath = (slug: string, taskId: string, id = '') => `${tasksPath(slu
 const changelogPath = (slug: string, taskId: string, id = '') => `${tasksPath(slug, taskId)}/changelog${id && `/${id}`}`;
 const bugsPath = (slug: string, id = '') => `/projects/${slug}/bugs${id && `/${id}`}`;
 const bugChangelogPath = (slug: string, bugId: string, id = '') => `${bugsPath(slug, bugId)}/changelog${id && `/${id}`}`;
+const milestonesPath = (slug: string, id = '') => `/projects/${slug}/milestones${id && `/${id}`}`;
+const releasesPath = (slug: string, id = '') => `/projects/${slug}/releases${id && `/${id}`}`;
 const questionPath = (slug: string, taskId: string, id: string) => `${tasksPath(slug, taskId)}/questions/${id}`;
 const bugQuestionPath = (slug: string, bugId: string, id: string) => `${bugsPath(slug, bugId)}/questions/${id}`;
 
@@ -324,6 +389,22 @@ export const api = {
   bugQuestions: {
     answer: (slug: string, bugId: string, id: string, answer: AnswerInput | null) => request<Bug>(bugQuestionPath(slug, bugId, id), json('PATCH', { answer })),
     remove: (slug: string, bugId: string, id: string) => request<Bug>(bugQuestionPath(slug, bugId, id), { method: 'DELETE' }),
+  },
+  milestones: {
+    list: (slug: string) => request<Milestone[]>(milestonesPath(slug)),
+    get: (slug: string, id: string) => request<MilestoneDetails>(milestonesPath(slug, id)),
+    // As with tasks: a title typed on purpose is the developer's to repeat.
+    create: (slug: string, body: MilestoneInput) => request<Milestone>(milestonesPath(slug), json('POST', { ...body, allowDuplicate: true })),
+    update: (slug: string, id: string, body: MilestonePatch) => request<Milestone>(milestonesPath(slug, id), json('PATCH', body)),
+    /** Its releases go with it; their tasks and bugs stay, in no release. */
+    remove: (slug: string, id: string) => request<{ deleted: string; releases: string[] }>(milestonesPath(slug, id), { method: 'DELETE' }),
+  },
+  releases: {
+    get: (slug: string, id: string) => request<ReleaseDetails>(releasesPath(slug, id)),
+    create: (slug: string, body: ReleaseInput) => request<Release>(releasesPath(slug), json('POST', body)),
+    update: (slug: string, id: string, body: ReleasePatch) => request<Release>(releasesPath(slug, id), json('PATCH', body)),
+    /** Its tasks and bugs stay, in no release. */
+    remove: (slug: string, id: string) => request<{ deleted: string }>(releasesPath(slug, id), { method: 'DELETE' }),
   },
   search: (slug: string, q: string, kind?: SearchKind) => request<SearchResults>(`/projects/${slug}/search?${new URLSearchParams({ q, ...(kind && { kind }) })}`),
   settings: () => request<Settings>('/settings'),

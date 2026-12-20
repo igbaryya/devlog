@@ -58,7 +58,7 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | Tool | What it does |
 |---|---|
 | `list_projects` | Every project; with `cwd`, also which one is developed in that folder |
-| `get_context` | Today's entry, the one before it, your check-in for today, open tasks, tasks finished in the last week, open bugs, the questions on each task and bug, and days that want a summary |
+| `get_context` | Today's entry, the one before it, your check-in for today, open tasks, tasks finished in the last week, open bugs, the milestones not yet reached with their releases, the questions on each task and bug, and days that want a summary |
 | `get_journal` / `write_journal` | Read a day's entry; create it, rework the sections that changed, or sum up a day you flagged |
 | `search` | Passages in the journal, tasks and bugs, by what they are about |
 | `list_tasks` / `get_task` | Tasks by status, priority or exact words; one task with its changelog and history |
@@ -68,6 +68,9 @@ journaling. The hooks in **Settings → Agents** close that gap. Merge them into
 | `report_bug` / `update_bug` / `delete_bug` | Bugs an agent found and didn't fix, and how far each is |
 | `create_changelog_entry` / `update_changelog_entry` / `delete_changelog_entry` | What changed for a task, or what fixed a bug, with its commits |
 | `ask_question` / `update_question` / `delete_question` | Ask you what only you can decide, on its task or bug; pass on an answer you gave in the session |
+| `list_milestones` / `get_milestone` | Milestones with their releases; one milestone with the tasks and bugs in each release, and its history |
+| `create_milestone` / `update_milestone` / `delete_milestone` | Milestones, their goal, and the journal days attached to them |
+| `create_release` / `update_release` / `delete_release` | Releases on the way to a milestone: version, window, status and release notes |
 
 What DevLog enforces, whatever the agent does:
 
@@ -76,7 +79,7 @@ What DevLog enforces, whatever the agent does:
   in the entry's frontmatter, and an agent may replace it.
 - **No code in the journal.** Code blocks are refused.
 - **Done needs a reason.** Setting a task to done takes a note on what confirmed it, which goes into the task's history. So does
-  setting a bug to verified or won't fix.
+  setting a bug to verified or won't fix, and setting a release to live: the note says what confirmed it is in production.
 - **No duplicate tasks or bugs.** A title that already exists is refused unless the agent says it is meant.
 
 ## Your edits
@@ -164,6 +167,30 @@ a bug and ⌘F goes to the search.
   them all. In `bugs.md` they are the bug's `tags`.
 - IDs are the project's slug and a number: `bug_shop-1`. The sidebar counts the bugs still open or being fixed.
 
+## Milestones
+
+The **Milestones** page is where the work is going. A milestone has a **goal**, how things are once it is reached, and the
+**releases** that get there: stops on a road that ends at the goal. ⌘N adds a milestone, or a release on a milestone's page.
+
+| Release status | Means |
+|---|---|
+| Planned | Still ahead |
+| In progress | Being built; the road marks it **Now** |
+| Live | In production, since the day it went live |
+
+- **A release** has a title, the version it is called in production (`v2.4.0`), a window from its start to its end, and its
+  notes. Its card says how it stands against the window: days left, days late, or live since when.
+- **Tasks and bugs go in a release** through their `release`: in their panel, in the release's panel, or by an agent with
+  `update_task` / `update_bug`. Each is in one release at most. The release's panel can also add a new task to it.
+- **Release notes** are Markdown. While a release has none, **Draft from the changelog** writes a first draft from what its
+  finished tasks and fixed bugs changed, to edit from there.
+- **A milestone is reached** once every release is live. Its window is the one its releases span together.
+- **Journal days are attached on purpose**, the days that tell how it went. The milestone offers the days written while it
+  was under way.
+- **Deleting a release** takes its tasks and bugs out of it; deleting a milestone deletes its releases too. The tasks and bugs
+  stay, and so does the history.
+- IDs are the project's slug and a number: `ms_shop-1` for a milestone, `rel_shop-3` for a release.
+
 ## Questions
 
 An agent that needs you to decide something asks it on the task or bug, not in the description, with the options it weighed
@@ -249,6 +276,8 @@ projects/
     tasks/history.md        what changed, when, and who did it
     bugs/bugs.md            every bug with its questions and changelog
     bugs/history.md         the same for bugs
+    milestones/milestones.md  every milestone with its goal, then its releases with their notes, in planned order
+    milestones/history.md     the same for milestones and releases
 trash/                      deleted projects; move a folder back to restore it
 ```
 

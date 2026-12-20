@@ -5,6 +5,7 @@ import { NoticeBar } from '@/components/NoticeBar';
 import { Bugs } from '@/pages/Bugs';
 import { Changelog } from '@/pages/Changelog';
 import { Journal } from '@/pages/Journal';
+import { Milestones } from '@/pages/Milestones';
 import { Overview } from '@/pages/Overview';
 import { Settings } from '@/pages/Settings';
 import { Start } from '@/pages/Start';
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="journal/:date?" element={<Journal />} />
           <Route path="tasks" element={<Tasks />} />
           <Route path="bugs" element={<Bugs />} />
+          <Route path="milestones/:id?" element={<Milestones />} />
           <Route path="changelog" element={<Changelog />} />
           <Route path="settings" element={<Settings />} />
         </Route>

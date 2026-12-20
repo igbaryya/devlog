@@ -28,6 +28,8 @@ export interface Task {
   updated: string | null;
   due: string | null;
   completed: string | null;
+  /** The release it ships in, when there is one. */
+  release: string | null;
   subtasks: Subtask[];
   /** The number the next subtask gets; it only grows, so a deleted subtask's ID is never handed out again. */
   nextSubtask: number;
@@ -61,7 +63,7 @@ export function parseTasks(text: string, file: string): TaskFile {
 }
 
 function toTask(data: Metadata, body: string, file: string): Task {
-  const { id, title, status, priority, group, created, updated, due, completed, next_subtask, next_question, next_change, ...extra } = data;
+  const { id, title, status, priority, group, release, created, updated, due, completed, next_subtask, next_question, next_change, ...extra } = data;
   const taskId = String(id);
   const log = takeChangelog(body.split('\n'), taskId, next_change);
   const checklist = takeList(log.before, SUBTASKS_HEADING, SUBTASK);
@@ -79,6 +81,7 @@ function toTask(data: Metadata, body: string, file: string): Task {
     updated: updated ? String(updated) : null,
     due: due ? String(due) : null,
     completed: completed ? String(completed) : null,
+    release: release ? String(release) : null,
     subtasks: subtasks.items,
     nextSubtask: subtasks.next,
     questions: asked.questions,
@@ -99,9 +102,9 @@ export function renderTasks(project: string, { next, tasks }: TaskFile): string 
 }
 
 function renderTask(task: Task): string {
-  const { id, title, status, priority, group, created, updated, due, completed, nextSubtask, nextQuestion, nextChange, extra } = task;
+  const { id, title, status, priority, group, release, created, updated, due, completed, nextSubtask, nextQuestion, nextChange, extra } = task;
   const metadata = {
-    id, title, status, priority, group: group === DEFAULT_GROUP ? null : group, created, updated, due, completed,
+    id, title, status, priority, group: group === DEFAULT_GROUP ? null : group, release, created, updated, due, completed,
     next_subtask: countOf(nextSubtask), next_question: countOf(nextQuestion), next_change: countOf(nextChange), ...extra,
   };
   return renderRecord(metadata, task, [renderQuestions(task), renderSubtasks(task), renderChangelog(task)]);

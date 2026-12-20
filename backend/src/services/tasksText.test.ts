@@ -14,6 +14,7 @@ const task = (fields: Partial<Task> = {}): Task => ({
   updated: null,
   due: null,
   completed: null,
+  release: null,
   subtasks: [],
   nextSubtask: 1,
   questions: [],

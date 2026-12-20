@@ -10,6 +10,7 @@ const bug = (fields: Partial<Bug> = {}): Bug => ({
   status: 'fixed',
   severity: 'high',
   task: 'DEV-004',
+  release: null,
   tags: [],
   created: '2026-12-19',
   updated: null,

@@ -74,6 +74,18 @@ export const sameTitle = (a: string, b: string) => comparable(a) === comparable(
 /** For a list's search field: the words anywhere in the ID, title or description. */
 export const mentions = ({ id, title, description }: Omit<Written, 'updated'>, search: string | undefined) => !search || `${id} ${title} ${description}`.toLowerCase().includes(search.toLowerCase());
 
+/**
+ * Takes records out of releases that were deleted, and answers which they were. They stay where they are, in no release. It is the
+ * release that changed, so they get no line in their history and don't count as updated, as when a group is renamed.
+ */
+export function outOfReleases(records: { id: string; release: string | null }[], releaseIds: string[]): string[] {
+  const members = records.filter((record) => record.release !== null && releaseIds.includes(record.release));
+  members.forEach((record) => {
+    record.release = null;
+  });
+  return members.map((record) => record.id);
+}
+
 // ---------------------------------------------------------------------------
 // Changelog: each change answers with what goes into the history
 // ---------------------------------------------------------------------------

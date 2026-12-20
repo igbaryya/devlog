@@ -3,8 +3,8 @@ import { DEVELOPER } from '../utils/actor';
 import { unreadable } from '../utils/errors';
 
 /**
- * What tasks.md and bugs.md have in common: a header with the number the next record gets, then every record as its own
- * frontmatter block and Markdown body. A body is the title, the description, and the lists DevLog keeps after it: the
+ * What tasks.md, bugs.md and milestones.md have in common: a header with the number the next record gets, then every record as
+ * its own frontmatter block and Markdown body. A body is the title, the description, and the lists DevLog keeps after it: the
  * questions first and the changelog last. Pure functions only.
  */
 
@@ -107,12 +107,15 @@ export function takeList(lines: string[], heading: RegExp, item: RegExp): { befo
   return isList ? { before: lines.slice(0, at), list } : { before: lines, list: [] };
 }
 
-/** What is left of a body once its lists are taken off, without the title and the description's own heading. */
-export const descriptionOf = (lines: string[]) =>
+/** The heading a task's or a bug's text is under. A milestone's goal and a release's notes have headings of their own. */
+const DESCRIPTION = 'Description';
+
+/** What is left of a body once its lists are taken off, without the title and the heading of the text under it. */
+export const descriptionOf = (lines: string[], heading = DESCRIPTION) =>
   lines
     .join('\n')
     .replace(/^# .*(?:\n+|$)/, '')
-    .replace(/^## Description *(?:\n+|$)/, '')
+    .replace(new RegExp(`^## ${heading} *(?:\\n+|$)`), '')
     .trim();
 
 /** The changelog that ends a body, each entry with its ID, and the lines before it. */
@@ -179,9 +182,9 @@ function withValidChoice(question: Asked): Asked {
 
 export const renderFile = (header: Metadata, title: string, records: string[]) => [renderDocument(header, title), ...records].join('\n');
 
-/** A record's frontmatter, then its title, its description and the lists DevLog keeps, each left out while empty. */
-export function renderRecord(metadata: Metadata, { title, description }: { title: string; description: string }, lists: string[]): string {
-  const body = [`# ${title}`, description && `## Description\n\n${escapeMetadata(description)}`, ...lists].filter(Boolean).join('\n\n');
+/** A record's frontmatter, then its title, its description under `heading` and the lists DevLog keeps, each left out while empty. */
+export function renderRecord(metadata: Metadata, { title, description }: { title: string; description: string }, lists: string[], heading = DESCRIPTION): string {
+  const body = [`# ${title}`, description && `## ${heading}\n\n${escapeMetadata(description)}`, ...lists].filter(Boolean).join('\n\n');
   return `---\n${dumpYaml(metadata)}\n---\n\n${body}\n`;
 }
 

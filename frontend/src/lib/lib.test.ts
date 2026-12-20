@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Bug, CheckIn, Question, Task } from '@/lib/api';
+import type { Bug, CheckIn, Milestone, Question, Release, Task } from '@/lib/api';
 import { addTags, filterBugs, groupBugs, isBroken, NO_BUG_FILTER, tagsIn } from '@/lib/bugs';
 import { monthGrid, shiftMonth } from '@/lib/calendar';
 import { askedNow, averageSatisfaction, partOfDay, pastDayTitle } from '@/lib/checkIn';
@@ -7,6 +7,7 @@ import { BLANK_ENTRY, sectionOf, withoutEmptySections } from '@/lib/journal';
 import { byDay, countChanges, findChanges } from '@/lib/changelog';
 import { byRepo, describeCommit, parseCommits } from '@/lib/commits';
 import { marble } from '@/lib/marbling';
+import { draftNotes, findRelease, formatWindow, goalExcerpt, milestoneState, releaseTiming, spanOf, suggestedDays, workIn } from '@/lib/milestones';
 import { slugify } from '@/lib/projects';
 import { shiftDay } from '@/lib/time';
 import { answeredBy, chosenOption, nextWaiting, startAt, waitingLabel, withAnswer } from '@/lib/questions';
@@ -15,7 +16,7 @@ import {
 } from '@/lib/tasks';
 
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
-  id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', group: 'Untitled', created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], questions: [], changelog: [], revision: '', ...fields,
+  id, title: `Task ${id}`, description: '', status: 'todo', priority: 'medium', group: 'Untitled', release: null, created: '2026-12-14', updated: null, due: null, completed: null, subtasks: [], questions: [], changelog: [], revision: '', ...fields,
 });
 
 describe('tasks', () => {
@@ -252,7 +253,7 @@ describe('marbling', () => {
 });
 
 const bug = (number: number, fields: Partial<Bug> = {}): Bug => ({
-  id: `bug_devlog-${number}`, title: `Bug ${number}`, description: '', status: 'open', severity: 'medium', task: null, tags: [], created: '2026-12-19', updated: null, resolved: null, questions: [], changelog: [], revision: '', ...fields,
+  id: `bug_devlog-${number}`, title: `Bug ${number}`, description: '', status: 'open', severity: 'medium', task: null, release: null, tags: [], created: '2026-12-19', updated: null, resolved: null, questions: [], changelog: [], revision: '', ...fields,
 });
 
 describe('bugs', () => {
@@ -316,5 +317,78 @@ describe('questions', () => {
     const [shown] = withAnswer([question(1)], 'DEV-001_q1', { choice: 1, text: 'Sure' });
     expect(shown.answer).toMatchObject({ choice: 1, text: 'Sure', by: 'you' });
     expect(withAnswer([answered], 'DEV-001_q1', null)[0].answer).toBeNull();
+  });
+});
+
+const release = (number: number, fields: Partial<Release> = {}): Release => ({
+  id: `rel_devlog-${number}`, milestone: 'ms_devlog-1', title: `Release ${number}`, version: null, status: 'planned', start: null, end: null, live: null, notes: '', created: '2026-12-01', updated: null, revision: '', ...fields,
+});
+
+const milestone = (releases: Release[], fields: Partial<Milestone> = {}): Milestone => ({
+  id: 'ms_devlog-1', title: 'Launch', goal: '', journal: [], created: '2026-12-01', updated: null, revision: '', releases, ...fields,
+});
+
+describe('milestones', () => {
+  it('is ahead until a release starts, under way while any has, and reached once every one is live', () => {
+    expect(milestoneState(milestone([]))).toBe('ahead');
+    expect(milestoneState(milestone([release(1), release(2)]))).toBe('ahead');
+    expect(milestoneState(milestone([release(1, { status: 'live' }), release(2)]))).toBe('under-way');
+    expect(milestoneState(milestone([release(1, { status: 'live' }), release(2, { status: 'live' })]))).toBe('reached');
+  });
+
+  it('spans from the first start to the last end, and says a window in words', () => {
+    const releases = [release(1, { start: '2026-12-08', end: '2026-12-20' }), release(2, { start: '2026-12-01' }), release(3, { end: '2027-01-15' })];
+    expect(spanOf(releases)).toEqual({ start: '2026-12-01', end: '2027-01-15' });
+    expect(spanOf([release(1)])).toEqual({ start: null, end: null });
+    expect(formatWindow(null, null)).toBeNull();
+    expect(formatWindow('2026-12-01', null)).toMatch(/^From Dec 1/);
+    expect(formatWindow(null, '2026-12-14')).toMatch(/^Until Dec 14/);
+  });
+
+  it('tells where a release stands against its window', () => {
+    const now = '2026-12-10';
+    expect(releaseTiming(release(1), now)).toBeNull();
+    expect(releaseTiming(release(1, { status: 'live' }), now)).toEqual({ text: 'Live', tone: 'live' });
+    expect(releaseTiming(release(1, { status: 'in-progress', end: '2026-12-07' }), now)).toEqual({ text: '3 days late', tone: 'late' });
+    expect(releaseTiming(release(1, { start: '2026-12-11' }), now)).toEqual({ text: 'Starts in 1 day', tone: 'on-time' });
+    expect(releaseTiming(release(1, { start: '2026-12-10' }), now)).toEqual({ text: 'Starts today', tone: 'on-time' });
+    expect(releaseTiming(release(1, { start: '2026-12-08' }), now)?.tone).toBe('late');
+    expect(releaseTiming(release(1, { status: 'in-progress', end: '2026-12-10' }), now)).toEqual({ text: 'Due today', tone: 'on-time' });
+    expect(releaseTiming(release(1, { status: 'in-progress', start: '2026-12-01', end: '2026-12-14' }), now)).toEqual({ text: '4 days left', tone: 'on-time' });
+  });
+
+  it('drafts the notes from the changelog of finished work, or its title, and nothing while none is finished', () => {
+    const tasks = [
+      task('A', { release: 'rel_devlog-1', status: 'done', changelog: [{ id: 'A_c1', date: null, by: 'you', text: 'Milestones on a road', commits: [] }] }),
+      task('B', { release: 'rel_devlog-1', status: 'done', title: 'Release notes' }),
+      task('C', { release: 'rel_devlog-1' }),
+      task('D', { status: 'done' }),
+    ];
+    const bugs = [bug(1, { release: 'rel_devlog-1', status: 'fixed', title: 'The road breaks on a phone' }), bug(2, { release: 'rel_devlog-1' })];
+    const work = workIn('rel_devlog-1', tasks, bugs);
+    expect(work.tasks.map((t) => t.id)).toEqual(['A', 'B', 'C']);
+    expect(draftNotes(work)).toBe('## What’s new\n\n- Milestones on a road\n- Release notes\n\n## Fixed\n\n- The road breaks on a phone');
+    expect(draftNotes(workIn('rel_devlog-1', [task('C', { release: 'rel_devlog-1' })], []))).toBe('');
+  });
+
+  it('finds a release with its milestone', () => {
+    const milestones = [milestone([release(1)]), milestone([release(2)], { id: 'ms_devlog-2' })];
+    expect(findRelease(milestones, 'rel_devlog-2')?.milestone.id).toBe('ms_devlog-2');
+    expect(findRelease(milestones, null)).toBeNull();
+  });
+
+  it('offers the days written within its span, up to today or the day it was reached, newest first', () => {
+    const written = ['2026-11-30', '2026-12-02', '2026-12-05', '2026-12-09', '2026-12-12'];
+    const underWay = milestone([release(1, { start: '2026-12-01', status: 'in-progress' })], { journal: ['2026-12-05'] });
+    expect(suggestedDays(underWay, written, '2026-12-10')).toEqual(['2026-12-09', '2026-12-02']);
+    const reached = milestone([release(1, { start: '2026-12-01', status: 'live', live: '2026-12-06T15:00:00' })]);
+    expect(suggestedDays(reached, written, '2026-12-20')).toEqual(['2026-12-05', '2026-12-02']);
+    expect(suggestedDays(milestone([release(1)]), written)).toEqual([]);
+  });
+
+  it('cuts a goal to its first paragraph, without Markdown', () => {
+    expect(goalExcerpt('## Ship it\n\nlater')).toBe('Ship it');
+    expect(goalExcerpt('A **road** to [the goal](https://x.dev),\n- `on time`\n\nMore')).toBe('A road to the goal, on time');
+    expect(goalExcerpt('')).toBe('');
   });
 });
