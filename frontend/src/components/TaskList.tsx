@@ -47,9 +47,9 @@ export function TaskList({ tasks, allTasks, actions, openId, onOpen, sort, onSor
           <ColumnHeader label="Status" {...header('status')} />
           <ColumnHeader label="Due" className="-ml-2" {...header('due')} />
         </div>
-        {groupTasks(sortTasks(tasks, sort)).map(({ group, tasks }) => (
+        {groupTasks(sortTasks(tasks, sort)).map(({ group, tasks }, order) => (
           <section key={group} aria-label={group} className="border-border/70 not-last:border-b">
-            <GroupHeader group={group} tasks={tasks} progress={progress(group)} actions={actions} folded={folded.includes(group)} onToggle={() => toggle(group)} />
+            <GroupHeader group={group} tasks={tasks} order={order} progress={progress(group)} actions={actions} folded={folded.includes(group)} onToggle={() => toggle(group)} />
             {!folded.includes(group) && (
               <>
                 {tasks.map((task) => (
@@ -69,14 +69,14 @@ export function TaskList({ tasks, allTasks, actions, openId, onOpen, sort, onSor
   );
 }
 
-type GroupHeaderProps = TaskGroup & { progress: Progress; actions: TaskActions; folded: boolean; onToggle: () => void };
+type GroupHeaderProps = TaskGroup & { order: number; progress: Progress; actions: TaskActions; folded: boolean; onToggle: () => void };
 
 /** Names the tasks under it. The name is edited right here, also that of the tasks in no group: naming them makes them one. */
-function GroupHeader({ group, tasks, progress, actions, folded, onToggle }: GroupHeaderProps) {
+function GroupHeader({ group, tasks, order, progress, actions, folded, onToggle }: GroupHeaderProps) {
   const Icon = folded ? Folder : FolderOpen;
   return (
-    <div data-flip={`group:${group}`} className={`relative isolate flex items-center gap-2 overflow-hidden border-border/70 bg-card px-3 py-1.5 ${folded ? '' : 'border-b'}`}>
-      <ProgressFill progress={progress} />
+    <div data-flip={`group:${group}`} className={`relative flex items-center gap-2 border-border/70 bg-card px-3 py-1.5 ${folded ? '' : 'border-b'}`}>
+      {progress.total > 0 && <ProgressLine progress={progress} order={order} />}
       <FoldButton open={!folded} label={`Tasks in ${group}`} onToggle={onToggle} className="text-muted-foreground" />
       <Icon size={14} aria-hidden className="shrink-0 text-muted-foreground" />
       <InlineName
@@ -88,7 +88,7 @@ function GroupHeader({ group, tasks, progress, actions, folded, onToggle }: Grou
       />
       <span className="text-sm text-muted-foreground tabular-nums">{tasks.length}</span>
       {progress.total > 0 && (
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums" title={progress.summary}>
+        <span className={`ml-auto shrink-0 text-xs tabular-nums ${progress.left ? 'text-muted-foreground' : 'text-status-done'}`} title={progress.summary}>
           {progress.left ? `${Math.ceil(percent(progress.left, progress.total))}% left` : 'All done'}
         </span>
       )}
@@ -96,13 +96,17 @@ function GroupHeader({ group, tasks, progress, actions, folded, onToggle }: Grou
   );
 }
 
-/** Behind the header, its width the share that is done, then under way: each in its status's colour, as on the rows' icons. */
-function ProgressFill({ progress: { total, done, moving } }: { progress: Progress }) {
+/**
+ * Along the header's lower edge, drawn like a milestone's road: travelled as far as the work is done, being travelled where it is under
+ * way, and dashed for what is left. It draws itself in when the list opens, one group after the other.
+ */
+function ProgressLine({ progress: { total, done, moving }, order }: { progress: Progress; order: number }) {
   const width = (n: number) => ({ width: `${percent(n, total)}%` });
   return (
-    <div aria-hidden className="absolute inset-0 -z-10 flex">
-      <div className="bg-status-done/22 transition-[width] duration-500 ease-settle" style={width(done)} />
-      <div className="bg-status-in-progress/20 transition-[width] duration-500 ease-settle" style={width(moving)} />
+    <div aria-hidden className="absolute inset-x-3 bottom-0 flex h-[3px] items-center motion-safe:animate-draw" style={{ animationDelay: `${150 + order * 120}ms` }}>
+      <div className="h-full bg-status-done transition-[width] duration-500 ease-settle" style={width(done)} />
+      <div className="h-full bg-linear-to-r from-status-done/70 to-status-in-progress transition-[width] duration-500 ease-settle" style={width(moving)} />
+      <div className="flex-1 border-t-2 border-dashed border-status-todo/45" />
     </div>
   );
 }
