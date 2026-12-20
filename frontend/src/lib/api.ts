@@ -236,8 +236,6 @@ export type Overview = {
   memory: Memory | null;
   /** Today's. */
   checkIn: CheckIn | null;
-  /** The questions that wait for an answer, then the tasks in review and the fixes to check. */
-  needsYou: Need[];
   doneToday: Task[];
   /** The last two weeks, oldest first and ending today. */
   lastDays: { date: string; satisfaction: number | null }[];
@@ -333,6 +331,8 @@ export const api = {
     remove: (slug: string) => request<{ movedTo: string }>(`/projects/${slug}`, { method: 'DELETE' }),
     overview: (slug: string) => request<Overview>(`/projects/${slug}/overview`),
     activity: (slug: string) => request<Activity[]>(`/projects/${slug}/activity`),
+    /** The questions that wait for an answer, then the tasks in review and the fixes to check. */
+    needsYou: (slug: string) => request<Need[]>(`/projects/${slug}/needs-you`),
     /** The days with a journal entry or a check-in, newest first. */
     days: (slug: string) => request<string[]>(`/projects/${slug}/days`),
     day: (slug: string, date: string) => request<Day>(`/projects/${slug}/days/${date}`),

@@ -201,8 +201,9 @@ and the one it would pick. An open question has no options.
   Choose an option, add a line if you like, or write your own answer. ⌘Enter sends it and goes on to the next question that
   waits. The pen changes an answer, **×** deletes a question.
 - **Rows, cards and the sidebar** count the questions that wait for you.
-- **Needs you**, at the top of the overview's side column, lists what waits for you: the questions, then the tasks in review
-  and the bugs whose fix you should check. A question opens its task or bug at that question.
+- **Needs you**, in the notifications behind the bell at the end of every page's bar, lists what waits for you: the
+  questions, then the tasks in review and the bugs whose fix you should check. The bell counts them. A question opens its
+  task or bug at that question.
 - **An answer you gave in the session** is passed on by the agent. It is yours, marked "via Claude Code", and you can change it.
 - The next agent reads the answers in `get_context`, and the history keeps who asked, who answered, and what.
 

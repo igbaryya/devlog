@@ -71,7 +71,7 @@ describe('projects', () => {
     await send('POST', '/projects/devlog/bugs', { title: 'The board flickers', status: 'fixed', questions: [{ question: 'Only in Safari?' }] });
     await send('PATCH', '/projects/devlog/tasks/DEV-001/questions/DEV-001_q2', { answer: { text: 'Me' } });
 
-    expect((await get('/projects/devlog/overview')).needsYou).toEqual([
+    expect(await get('/projects/devlog/needs-you')).toEqual([
       { kind: 'question', on: 'task', id: 'DEV-001', title: 'Build the board', question: { id: 'DEV-001_q1', text: 'Columns or rows?' } },
       { kind: 'question', on: 'bug', id: 'bug_devlog-1', title: 'The board flickers', question: { id: 'bug_devlog-1_q1', text: 'Only in Safari?' } },
       { kind: 'review', on: 'task', id: 'DEV-002', title: 'Pick a name', question: null },

@@ -7,7 +7,6 @@ import { DayPicker } from '@/components/DayPicker';
 import { GhostScroll } from '@/components/GhostScroll';
 import { Markdown } from '@/components/Markdown';
 import { MemoryCard } from '@/components/MemoryCard';
-import { NeedsYou } from '@/components/NeedsYou';
 import { Page } from '@/components/Page';
 import { SatisfactionStrip } from '@/components/Satisfaction';
 import { LoadError, TextSkeleton } from '@/components/Skeleton';
@@ -54,9 +53,6 @@ export function Overview() {
             )}
           </div>
           <div className="pane divide-y divide-border px-6 *:py-6">
-            <Block title="Needs you" aside={data.needsYou.length > 0 && data.needsYou.length}>
-              <GhostScroll height="max-h-96"><NeedsYou slug={project.slug} needs={data.needsYou} /></GhostScroll>
-            </Block>
             {data.lastDays.some(({ satisfaction }) => satisfaction) && <Block title="How the days felt"><SatisfactionStrip days={data.lastDays} selected={day} pathOf={pathOf} /></Block>}
             <Block title="Progress"><TaskProgress counts={data.counts} /></Block>
             <Block title="Active" link={{ to: `/${project.slug}/tasks`, label: 'All tasks' }}>
@@ -143,15 +139,14 @@ function Clock() {
   );
 }
 
-type BlockProps = { title: string; link?: { to: string; label: string }; aside?: ReactNode; children: ReactNode };
+type BlockProps = { title: string; link?: { to: string; label: string }; children: ReactNode };
 
-function Block({ title, link, aside, children }: BlockProps) {
+function Block({ title, link, children }: BlockProps) {
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-sm font-medium">{title}</h2>
         {link && <Link to={link.to} className="text-sm text-muted-foreground transition-colors hover:text-foreground">{link.label}</Link>}
-        {aside && <span className="text-sm text-muted-foreground tabular-nums">{aside}</span>}
       </div>
       {children}
     </section>

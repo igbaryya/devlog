@@ -1,5 +1,6 @@
 import { useOutletContext } from 'react-router-dom';
-import type { Project } from '@/lib/api';
+import type { UseApiResult } from '@/hooks/useApi';
+import type { Need, Project } from '@/lib/api';
 
 export type ProjectContext = {
   project: Project;
@@ -8,6 +9,8 @@ export type ProjectContext = {
   version: number;
   refetchProjects: () => void;
   openSearch: () => void;
+  /** What waits for the developer, for the notifications on every page's bar. Read here, so it stays put while the pages change. */
+  needsYou: UseApiResult<Need[]>;
 };
 
 /** The project in the address bar, provided by Layout to the pages inside it. */

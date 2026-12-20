@@ -22,6 +22,7 @@ export function Layout() {
   const { slug } = useParams();
   const versions = useProjectEvents(slug);
   const { data: projects, error, loading, refetch } = useApi(api.projects.list, `projects:${versions.all}`);
+  const needsYou = useApi(() => api.projects.needsYou(slug!), `needs-you:${slug}:${versions.project}`);
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
   const [searching, setSearching] = useState(false);
   const project = projects?.find((p) => p.slug === slug);
@@ -45,7 +46,7 @@ export function Layout() {
     <SidebarProvider open={sidebarOpen} onOpenChange={changeSidebar} className="shell h-dvh overflow-hidden">
       <AppSidebar project={project} projects={projects} version={versions.project} onProjectCreated={refetch} />
       <main key={project.slug} className="min-w-0 flex-1">
-        <Outlet context={{ project, projects, version: versions.project, refetchProjects: refetch, openSearch } satisfies ProjectContext} />
+        <Outlet context={{ project, projects, version: versions.project, refetchProjects: refetch, openSearch, needsYou } satisfies ProjectContext} />
       </main>
       <SearchPalette key={`search:${project.slug}`} slug={project.slug} version={versions.project} open={searching} onClose={() => setSearching(false)} />
     </SidebarProvider>
