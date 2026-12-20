@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Goal, Plus } from 'lucide-react';
+import { ArrowLeft, Goal, PenLine, Plus } from 'lucide-react';
 import { Button } from 'glisse';
 import { GhostScroll } from '@/components/GhostScroll';
-import { InlineName } from '@/components/InlineName';
+import { Markdown } from '@/components/Markdown';
 import { MilestoneForm } from '@/components/MilestoneForm';
 import { MilestoneJournal } from '@/components/MilestoneJournal';
 import { MilestoneList, MilestoneStateBadge, MilestoneWindow } from '@/components/MilestoneList';
 import { MilestoneRoad } from '@/components/MilestoneRoad';
 import { Modal } from '@/components/Modal';
 import { Page } from '@/components/Page';
-import { DeleteRecord, DescriptionField, HistoryList } from '@/components/RecordFields';
+import { DeleteRecord, HistoryList } from '@/components/RecordFields';
 import { ReleaseForm } from '@/components/ReleaseForm';
 import { ReleaseList } from '@/components/ReleaseList';
 import { ReleasePanel, type ReleasePanelActions } from '@/components/ReleasePanel';
@@ -25,6 +25,7 @@ import { useProject } from '@/hooks/useProject';
 import { useShortcut } from '@/hooks/useShortcut';
 import { useTasks } from '@/hooks/useTasks';
 import { api, type Bug, type Milestone, type MilestoneInput, type Task } from '@/lib/api';
+import { iconButtonClass } from '@/lib/formClasses';
 import { tasksOf } from '@/lib/milestones';
 import { statusCounts } from '@/lib/tasks';
 
@@ -44,9 +45,10 @@ export function Milestones() {
 
   const createMilestone = async (input: MilestoneInput) => {
     const created = await actions.create(input);
-    if (!created) return;
+    if (!created) return false;
     setCreating(false);
     navigate(`/${project.slug}/milestones/${created.id}`);
+    return true;
   };
   const panelActions: ReleasePanelActions = { milestones: actions, tasks: taskActions, bugs: bugActions };
 
@@ -67,7 +69,7 @@ export function Milestones() {
 
       <ReleasePanel release={openRelease} milestones={milestones} tasks={tasks} bugs={bugs} actions={panelActions} onClose={() => open(null)} />
       <Modal open={creating && !id} title="New milestone" onClose={() => setCreating(false)}>
-        <MilestoneForm onCancel={() => setCreating(false)} onCreate={createMilestone} />
+        <MilestoneForm submitLabel="Create milestone" onSave={createMilestone} onClose={() => setCreating(false)} />
       </Modal>
       <Modal open={creating && !!milestone} title={`New release in “${milestone?.title}”`} onClose={() => setCreating(false)}>
         <ReleaseForm milestone={milestone?.id ?? ''} onCancel={() => setCreating(false)} onCreate={async (input) => (await actions.createRelease(input)) && setCreating(false)} />
@@ -100,12 +102,20 @@ function MilestoneView({ milestone, tasks, bugs, actions, openId, onOpen }: View
   );
 }
 
+/** The title and goal show as they are; the edit button beside delete opens them in a form. */
 function Hero({ milestone, actions }: { milestone: Milestone; actions: MilestoneActions }) {
   const { project } = useProject();
   const navigate = useNavigate();
+  // The revision the edit started from. After a failed save the next one goes through, because the developer has been told by then.
+  const [editing, setEditing] = useState<{ revision?: string } | null>(null);
   const releases = milestone.releases.length;
   const deleted = `“${milestone.title}”${releases ? ` and its ${releases === 1 ? 'release' : `${releases} releases`}` : ''} will be removed. Tasks and bugs in ${releases === 1 ? 'it' : 'them'} stay, in no release. Its history stays, and ${milestone.id} won’t be used again.`;
   const remove = async () => (await actions.remove(milestone.id)) && navigate(`/${project.slug}/milestones`);
+  const save = async (input: MilestoneInput) => {
+    const saved = await actions.update(milestone.id, { ...input, revision: editing?.revision });
+    if (!saved) setEditing({});
+    return saved;
+  };
 
   return (
     <section className="pane px-7 pt-5 pb-4 md:px-10">
@@ -116,29 +126,33 @@ function Hero({ milestone, actions }: { milestone: Milestone; actions: Milestone
           <span className="font-mono text-[11px]">{milestone.id}</span>
           <MilestoneWindow milestone={milestone} />
         </div>
-        <DeleteRecord id={milestone.id} label="Delete milestone" message={deleted} onDelete={remove} />
-      </div>
-      <InlineName
-        name={milestone.title}
-        label="Title"
-        maxLength={300}
-        onRename={(title) => actions.update(milestone.id, { title, revision: milestone.revision })}
-        className="-mx-2 mt-2 w-[calc(100%+1rem)] rounded-lg px-2 py-1 font-serif text-4xl leading-tight font-semibold tracking-tight hover:bg-muted/60 focus:bg-muted/60"
-      />
-      <div className="mt-4 flex max-w-3xl gap-3">
-        <Goal size={18} className="mt-2 shrink-0 text-primary" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="mb-0.5 text-[11px] font-semibold tracking-[0.12em] text-primary uppercase">Goal</p>
-          <DescriptionField
-            text={milestone.goal}
-            revision={milestone.revision}
-            empty="Say how things are once it is reached, and how you’ll know."
-            onSave={(goal, revision) => actions.update(milestone.id, { goal, revision })}
-          />
+        <div className="flex shrink-0 gap-1">
+          <button type="button" disabled={!!editing} onClick={() => setEditing({ revision: milestone.revision })} aria-label="Edit milestone" title="Edit milestone" className={iconButtonClass}><PenLine size={15} /></button>
+          <DeleteRecord id={milestone.id} label="Delete milestone" message={deleted} onDelete={remove} />
         </div>
       </div>
+      {editing
+        ? <div className="mt-4 max-w-3xl animate-fade"><MilestoneForm milestone={milestone} submitLabel="Save" onSave={save} onClose={() => setEditing(null)} /></div>
+        : <TitleAndGoal milestone={milestone} />}
       <div className="mt-5 border-t border-border pt-2"><MilestoneRoad slug={project.slug} milestone={milestone} /></div>
     </section>
+  );
+}
+
+function TitleAndGoal({ milestone }: { milestone: Milestone }) {
+  return (
+    <>
+      <h2 className="mt-3 font-serif text-4xl leading-tight font-semibold tracking-tight break-words">{milestone.title}</h2>
+      <div className="mt-4 flex max-w-3xl gap-3">
+        <Goal size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="mb-1.5 text-[11px] font-semibold tracking-[0.12em] text-primary uppercase">Goal</p>
+          {milestone.goal
+            ? <Markdown>{milestone.goal}</Markdown>
+            : <p className="text-sm text-muted-foreground">No goal yet. Edit the milestone to say how things are once it is reached, and how you’ll know.</p>}
+        </div>
+      </div>
+    </>
   );
 }
 
